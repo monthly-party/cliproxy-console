@@ -58,7 +58,7 @@ class FakeProxy:
         return True
 
 
-class UpdateTests(unittest.TestCase):
+class ProxyFixture(unittest.TestCase):
     def setUp(self):
         self.directory = tempfile.TemporaryDirectory()
         self.addCleanup(self.directory.cleanup)
@@ -109,6 +109,8 @@ class UpdateTests(unittest.TestCase):
                 thread.join(5)
         return versions.job
 
+
+class UpdateTests(ProxyFixture):
     def test_installs_verified_release_and_keeps_a_backup(self):
         job = self.update(self.versions())
         self.assertEqual(job['phase'], 'done', job)
@@ -195,6 +197,118 @@ class UpdateTests(unittest.TestCase):
         self.assertEqual(self.downloads.count(proxy_versions.RELEASES_URL), 1)
 
 
+class FakeClients:
+    """Installed Claude and Codex CLIs whose 'update' subcommand installs a chosen version."""
+
+    def __init__(self, root):
+        self.binaries = {'claude': str(root / 'claude-proxy'), 'codex': str(root / 'codex-proxy')}
+        self.installed = {'claude': '2.1.323', 'codex': '0.166.0'}
+        self.after_update = {'claude': '2.1.327', 'codex': '0.170.0'}
+        self.update_exit = 0
+        self.calls = []
+        self.settings = root / 't3-settings.json'
+        self.settings.write_text(json.dumps({'providerInstances': {
+            'claude_pool': {'driver': 'claudeAgent', 'enabled': True, 'config': {'binaryPath': self.binaries['claude']}},
+            'codex_pool': {'driver': 'codex', 'enabled': True, 'config': {'binaryPath': self.binaries['codex']}}}}))
+
+    def provider_of(self, binary):
+        return next(name for name, path in self.binaries.items() if path == binary)
+
+    def run(self, args, timeout, cwd=None):
+        self.calls.append(args)
+        provider = self.provider_of(args[0])
+        if args[1:] == ['--version']:
+            return 0, f'{self.installed[provider]} (client)'
+        if args[1:] == ['update'] and self.update_exit != 0:
+            return self.update_exit, 'line one\nnetwork unreachable'
+        if args[1:] == ['update']:
+            self.installed[provider] = self.after_update[provider]
+            return 0, 'Successfully updated'
+        raise OSError('unexpected command')
+
+
+class ClientUpdateTests(ProxyFixture):
+    def setUp(self):
+        super().setUp()
+        self.clients = FakeClients(Path(self.directory.name))
+        self.npm = {'claude': '2.1.327', 'codex': '0.170.0'}
+
+    def fetch(self, url, timeout=20, limit=None):
+        for provider, registry in proxy_versions.CLIENT_LATEST_URLS.items():
+            if url == registry:
+                self.downloads.append(url)
+                return json.dumps({'name': 'package', 'version': self.npm[provider]}).encode()
+        return super().fetch(url, timeout, limit)
+
+    def versions(self):
+        return ProxyVersions('key', self.binary_path, 'cliproxy.service', self.backups, self.clients.settings,
+                             fetch=self.fetch, run=self.clients.run, request=self.proxy.request,
+                             restart_proxy=self.proxy.restart, system='Linux', machine='x86_64',
+                             sleep=lambda seconds: None, proxy_base='http://127.0.0.1:9')
+
+    def update_client(self, versions, provider, version):
+        versions.overview(force=True)
+        versions.start_client_update(provider, version)
+        for thread in threading.enumerate():
+            if thread is not threading.current_thread() and thread.daemon:
+                thread.join(5)
+        return versions.client_jobs[provider]
+
+    def test_overview_reports_newer_client_releases(self):
+        view = self.versions().overview(force=True)
+        self.assertEqual(view['claude']['latest']['version'], '2.1.327')
+        self.assertTrue(view['claude']['update_available'])
+        self.assertEqual(view['codex']['latest']['version'], '0.170.0')
+        self.assertTrue(view['codex']['update_available'])
+        self.assertEqual(view['claude']['update'], {'phase': 'idle'})
+
+    def test_no_update_offered_when_the_client_is_current(self):
+        self.npm['codex'] = '0.166.0'
+        self.assertFalse(self.versions().overview(force=True)['codex']['update_available'])
+
+    def test_runs_the_clients_own_updater_and_reports_the_new_version(self):
+        job = self.update_client(self.versions(), 'claude', '2.1.327')
+        self.assertEqual((job['phase'], job['from'], job['to'], job['error']), ('done', '2.1.323', '2.1.327', None))
+        self.assertIn([self.clients.binaries['claude'], 'update'], self.clients.calls)
+        self.assertNotIn([self.clients.binaries['codex'], 'update'], self.clients.calls)
+        self.assertEqual(self.proxy.restarts, 0)
+
+    def test_failed_updater_keeps_its_last_output(self):
+        self.clients.update_exit = 1
+        job = self.update_client(self.versions(), 'codex', '0.170.0')
+        self.assertEqual((job['phase'], job['error']), ('failed', 'client_update_failed'))
+        self.assertIn('network unreachable', job['detail'])
+
+    def test_updater_that_leaves_the_old_version_is_reported(self):
+        self.clients.after_update['claude'] = '2.1.323'
+        job = self.update_client(self.versions(), 'claude', '2.1.327')
+        self.assertEqual((job['phase'], job['error'], job['to']), ('failed', 'client_version_unchanged', '2.1.327'))
+
+    def test_only_the_checked_newer_release_can_be_installed(self):
+        versions = self.versions()
+        versions.overview(force=True)
+        for version in ('2.1.328', '2.1.323'):
+            with self.assertRaises(VersionError) as caught:
+                versions.start_client_update('claude', version)
+            self.assertEqual(caught.exception.code, 'not_latest')
+        self.assertNotIn([self.clients.binaries['claude'], 'update'], self.clients.calls)
+
+    def test_one_update_per_client_at_a_time(self):
+        versions = self.versions()
+        versions.overview(force=True)
+        versions.client_jobs['claude'] = {'phase': 'updating'}
+        with self.assertRaises(VersionError) as caught:
+            versions.start_client_update('claude', '2.1.327')
+        self.assertEqual(caught.exception.code, 'update_in_progress')
+
+    def test_npm_is_asked_at_most_once_a_minute(self):
+        versions = self.versions()
+        versions.overview(force=True)
+        versions.overview(force=True)
+        versions.overview()
+        self.assertEqual(self.downloads.count(proxy_versions.CLIENT_LATEST_URLS['codex']), 1)
+
+
 class HelperTests(unittest.TestCase):
     def test_versions_compare_numerically(self):
         self.assertTrue(is_newer('8.0.100', '8.0.62'))
@@ -221,6 +335,10 @@ class RouteTests(unittest.TestCase):
             self.assertEqual(validate_request('POST', path, b''), path)
         self.assertEqual(validate_request('POST', '/v8/management/proxy-update', b'{"version": "8.0.70"}'),
                          '/v8/management/proxy-update')
+        for provider in ('claude', 'codex'):
+            body = json.dumps({'provider': provider, 'version': '2.1.327'}).encode()
+            self.assertEqual(validate_request('POST', '/v8/management/client-update', body),
+                             '/v8/management/client-update')
 
     def test_refuses_anything_else(self):
         for method, path, body in [
@@ -231,6 +349,11 @@ class RouteTests(unittest.TestCase):
             ('GET', '/v8/management/proxy-versions?refresh=1', b''),
             ('POST', '/v8/management/proxy-versions/check', b'{"force": true}'),
             ('POST', '/v8/management/proxy-versions/restart', b''),
+            ('POST', '/v8/management/client-update', b'{"provider": "gemini", "version": "1.0.0"}'),
+            ('POST', '/v8/management/client-update', b'{"provider": "claude", "version": "latest"}'),
+            ('POST', '/v8/management/client-update', b'{"provider": "claude"}'),
+            ('POST', '/v8/management/client-update', b'{"provider": "claude", "version": "2.1.327", "args": "x"}'),
+            ('GET', '/v8/management/client-update', b''),
         ]:
             with self.assertRaises(ValueError, msg=(method, path, body)):
                 validate_request(method, path, body)

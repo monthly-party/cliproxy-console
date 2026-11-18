@@ -3,7 +3,8 @@
 set -euo pipefail
 source "$(dirname "$(readlink -f "$0")")/_config.sh"
 official_cli="$(real_cli claude)"
-case "${1:-}" in --version|-v|--help|-h) exec "$official_cli" "$@";; esac
+# Version, help and self-update go straight to the real CLI: they need no account.
+case "${1:-}" in --version|-v|--help|-h|update|upgrade) exec "$official_cli" "$@";; esac
 load_client_key
 export ANTHROPIC_BASE_URL="http://127.0.0.1:$PROXY_PORT"
 export ANTHROPIC_AUTH_TOKEN="$CLIPROXYAPI_CLIENT_KEY"

@@ -20,9 +20,9 @@ class RealCliLookup(unittest.TestCase):
         path.chmod(0o755)
         return path
 
-    def run_wrapper(self, wrapper, path_dirs):
+    def run_wrapper(self, wrapper, path_dirs, argument='--version'):
         env = {**self.env, 'PATH': ':'.join(str(d) for d in path_dirs) + ':/usr/bin:/bin'}
-        return subprocess.run([str(wrapper), '--version'], capture_output=True, text=True, env=env, timeout=10)
+        return subprocess.run([str(wrapper), argument], capture_output=True, text=True, env=env, timeout=10)
 
     def test_finds_cli_next_to_the_linked_wrapper(self):
         # The usual install: claude and the claude-proxy link both live in ~/.local/bin.
@@ -41,6 +41,16 @@ class RealCliLookup(unittest.TestCase):
         done = self.run_wrapper(shadow / 'codex', [shadow, real])
         self.assertEqual(done.returncode, 0, done.stderr)
         self.assertEqual(done.stdout.strip(), 'real codex --version')
+
+    def test_update_goes_straight_to_the_real_cli(self):
+        # The console's Update button runs `<wrapper> update`: no client key and no proxy flags.
+        local_bin = self.tmp / '.local/bin'
+        for name in ('claude', 'codex'):
+            self.fake_cli(local_bin, name)
+            os.symlink(BIN / f'{name}-proxy', local_bin / f'{name}-proxy')
+            done = self.run_wrapper(local_bin / f'{name}-proxy', [local_bin], 'update')
+            self.assertEqual(done.returncode, 0, done.stderr)
+            self.assertEqual(done.stdout.strip(), f'real {name} update')
 
     def test_reports_a_missing_cli(self):
         empty = self.tmp / 'empty'

@@ -632,7 +632,12 @@ const VERSION_ERRORS = {
   update_failed: 'The update stopped before installing. Nothing was changed.',
   download_too_large: 'The download was larger than expected, so nothing was installed.',
   t3_setting_not_saved: 'The proxy did not save the T3 setting. It needs CLIProxyAPI 8.0.62 or newer.',
+  client_unavailable: 'Neither T3 nor PATH has this client, so there is nothing to update.',
+  client_version_unknown: 'The client did not report its version, so the update was not started.',
+  client_update_failed: 'The client updater failed. The installed version was kept.',
+  client_version_unchanged: 'The updater finished but the client still reports the old version.',
 };
+const CLIENT_NAMES = { claude: 'Claude Code', codex: 'Codex' };
 const UPDATE_PHASES = { downloading: 'Downloading', verifying: 'Checking the download', installing: 'Installing', restarting: 'Restarting the proxy' };
 const FAST_ERRORS = {
   unmanaged_payload_rules: 'The proxy config has payload rules this console does not manage. Nothing was changed.',
@@ -1480,6 +1485,20 @@ function updateNote(job) {
   if (job.phase === 'done') return `<div class="note note--ok" role="status">Updated from ${esc(job.from)} to ${esc(job.to)}${when}. The previous binary is kept as a backup.</div>`;
   return `<div class="note note--alarm" role="status">${esc(VERSION_ERRORS[job.error] || 'The update did not finish.')}${when ? ` <span style="opacity:0.8">(${when.trim()})</span>` : ''}</div>`;
 }
+function clientUpdateButton(provider, c) {
+  if (!c?.update_available) return '';
+  const busy = state.versionsBusy || c.update?.phase === 'updating';
+  return `<button class="btn btn--primary btn--sm" data-client-update="${provider}" ${busy ? 'disabled' : ''}>Update to ${esc(c.latest.version)}</button>`;
+}
+function clientUpdateNote(provider, c) {
+  const job = c?.update, name = CLIENT_NAMES[provider];
+  if (!job || job.phase === 'idle') return '';
+  if (job.phase === 'updating') return `<div class="note" role="status"><span class="dot dot--warn"></span><span>Updating ${name} to ${esc(job.to)}…</span></div>`;
+  const when = job.finished_at ? ` <span style="opacity:0.8">(${esc(ago(job.finished_at * 1000))})</span>` : '';
+  if (job.phase === 'done') return `<div class="note note--ok" role="status">Updated ${name} from ${esc(job.from)} to ${esc(job.to)}${when}. New sessions use it. Sessions already open keep ${esc(job.from)} until they restart.</div>`;
+  const detail = job.detail ? `<span class="mono" style="display:block;white-space:pre-wrap;word-break:break-word;margin-top:0.35rem;opacity:0.85">${esc(job.detail)}</span>` : '';
+  return `<div class="note note--alarm" role="status"><div>${esc(VERSION_ERRORS[job.error] || 'The update did not finish.')}${when}${detail}</div></div>`;
+}
 function proxySetting(v) {
   const proxy = v?.proxy, run = proxy?.running, latest = proxy?.latest || {}, job = v?.update;
   const busy = state.versionsBusy || UPDATE_PHASES[job?.phase];
@@ -1520,8 +1539,9 @@ function claudeSetting(c) {
     ? `<div class="note"><span class="dot dot--warn"></span><span>Claude Code ${esc(releaseLine(c.installed.version))} is a newer release line than this proxy knows (${esc(releaseLine(c.builtin))}). If requests start failing, update the proxy.</span></div>` : '';
   return `<div class="setting">
     ${provIcon('claude')}<h3>Claude Code ${c ? installedChip(c) : ''}${chip}</h3>
-    <div class="actions">${action}</div>
+    <div class="actions">${action}${clientUpdateButton('claude', c)}</div>
     <p>${status}</p>
+    ${clientUpdateNote('claude', c)}
     ${newerLine}
     <p class="fine">Built into this proxy: Claude Code ${builtin}, used for clients the proxy doesn't recognize.</p>
   </div>`;
@@ -1534,8 +1554,9 @@ function codexSetting(c) {
   const chip = !c ? '' : c.pinned_agent ? '<span class="chip chip--warn">Pinned</span>' : '<span class="chip chip--ok">Follows client</span>';
   return `<div class="setting">
     ${provIcon('codex')}<h3>Codex ${c ? installedChip(c) : ''}${chip}</h3>
-    <div class="actions"></div>
+    <div class="actions">${clientUpdateButton('codex', c)}</div>
     <p>${status}</p>
+    ${clientUpdateNote('codex', c)}
     <p class="fine">Built into this proxy: Codex ${builtin}, used only when a client sends no version. The Codex model list ships with the proxy, so new Codex models arrive with proxy updates.</p>
   </div>`;
 }
@@ -1681,6 +1702,9 @@ async function loadVersions() {
   try { state.versions = await api('/proxy-versions'); } catch { /* keep the last view */ }
   // A reload during an update keeps following it.
   if (UPDATE_PHASES[state.versions?.update?.phase] && !updatePoll) followUpdate();
+  for (const provider of Object.keys(CLIENT_NAMES)) {
+    if (state.versions?.[provider]?.update?.phase === 'updating' && !clientPolls[provider]) followClientUpdate(provider);
+  }
 }
 async function loadFast() { try { state.fast = await api('/codex-fast-mode'); } catch { /* keep the last state */ } }
 async function loadLive() { try { state.liveView = await api('/dashboard/live'); } catch { /* keep the last view */ } }
@@ -1759,6 +1783,32 @@ function followUpdate() {
     if (!UPDATE_PHASES[job?.phase]) {
       clearInterval(updatePoll); updatePoll = null;
       if (job?.phase === 'done') toast(`CLIProxyAPI updated to ${job.to}.`);
+      else toast(VERSION_ERRORS[job?.error] || 'The update did not finish.', 'alarm');
+    }
+    render();
+  }, 2000);
+}
+const clientPolls = {};
+async function updateClient(provider) {
+  const c = state.versions?.[provider];
+  if (!c?.update_available) return;
+  state.versionsBusy = true; render();
+  try {
+    state.versions = await api('/client-update', { method: 'POST', body: { provider, version: c.latest.version } });
+    followClientUpdate(provider);
+  } catch (e) {
+    toast(VERSION_ERRORS[e.code] || 'The update could not start.', 'alarm');
+  }
+  state.versionsBusy = false; render();
+}
+function followClientUpdate(provider) {
+  clearInterval(clientPolls[provider]);
+  clientPolls[provider] = setInterval(async () => {
+    await loadVersions();
+    const job = state.versions?.[provider]?.update;
+    if (job?.phase !== 'updating') {
+      clearInterval(clientPolls[provider]); delete clientPolls[provider];
+      if (job?.phase === 'done') toast(`${CLIENT_NAMES[provider]} updated to ${job.to}.`);
       else toast(VERSION_ERRORS[job?.error] || 'The update did not finish.', 'alarm');
     }
     render();
@@ -2120,6 +2170,7 @@ document.addEventListener('click', (e) => {
   else if (t.id === 'ver-check') checkVersions();
   else if (t.id === 'ver-t3') followClaude();
   else if (t.id === 'ver-update') askUpdate();
+  else if (t.dataset.clientUpdate) updateClient(t.dataset.clientUpdate);
 });
 document.addEventListener('input', (e) => {
   if (e.target.id === 'filter') { state.filter = e.target.value.trim().toLowerCase(); render(); }

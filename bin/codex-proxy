@@ -3,7 +3,8 @@
 set -euo pipefail
 source "$(dirname "$(readlink -f "$0")")/_config.sh"
 official_cli="$(real_cli codex)"
-case "${1:-}" in --version|-V|--help|-h) exec "$official_cli" "$@";; esac
+# Version, help and self-update go straight to the real CLI: they need no account.
+case "${1:-}" in --version|-V|--help|-h|update) exec "$official_cli" "$@";; esac
 load_client_key
 base="http://127.0.0.1:$PROXY_PORT/v1"
 exec "$official_cli" "$@" \

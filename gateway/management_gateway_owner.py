@@ -194,6 +194,12 @@ def validate_request(method, raw_path, body):
     elif method == 'POST' and route in {'/proxy-versions/check', '/proxy-versions/recognize-t3'} and not params:
         if payload:
             raise ValueError('No fields expected')
+    elif method == 'POST' and route == '/client-update' and not params:
+        import re
+        if set(payload) != {'provider', 'version'} or payload['provider'] not in ('claude', 'codex') \
+                or not isinstance(payload['version'], str) \
+                or not re.fullmatch(r'\d{1,4}\.\d{1,4}\.\d{1,4}', payload['version']):
+            raise ValueError('Client update takes provider (claude or codex) and an exact version')
     elif method == 'POST' and route == '/proxy-update' and not params:
         import re
         if set(payload) != {'version'} or not isinstance(payload['version'], str) \
@@ -323,6 +329,9 @@ class Gateway(BaseHTTPRequestHandler):
                 result = self.versions.recognize_t3()
             elif route == '/proxy-update':
                 result = self.versions.start_update(json.loads(body)['version'])
+            elif route == '/client-update':
+                payload = json.loads(body)
+                result = self.versions.start_client_update(payload['provider'], payload['version'])
             else:
                 result = self.versions.overview()
             self.reply(200, json.dumps(result).encode())
@@ -437,7 +446,8 @@ class Gateway(BaseHTTPRequestHandler):
                 self.reply(502, b'{"error":"fast_mode_backend_unavailable"}')
             return
         if path in {PREFIX + '/proxy-versions', PREFIX + '/proxy-versions/check',
-                    PREFIX + '/proxy-versions/recognize-t3', PREFIX + '/proxy-update'}:
+                    PREFIX + '/proxy-versions/recognize-t3', PREFIX + '/proxy-update',
+                    PREFIX + '/client-update'}:
             self.proxy_versions(path.removeprefix(PREFIX), body)
             return
         if self.command == 'POST' and path == PREFIX + '/requests/api-call':

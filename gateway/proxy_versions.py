@@ -8,6 +8,9 @@ What it reports:
 
 What it changes, only when the owner asks:
 - Claude: registers T3's client identifier (claude_client_config), no restart.
+- Claude Code or Codex: runs the client's own updater (`claude update`, `codex update`) through
+  the same executable T3 runs, then reads --version again. The proxy is not restarted; sessions
+  already running keep their version until they start again.
 - The proxy binary: download the stock release for this machine, check its SHA-256 against
   GitHub's asset digest and checksums.txt, check the new binary reports the expected version,
   back up the current one, swap it in, restart only the proxy service and wait until it
@@ -41,6 +44,11 @@ from settings import PROXY_BASE, PROXY_HOST, PROXY_PORT
 RELEASES_URL = 'https://api.github.com/repos/router-for-me/CLIProxyAPI/releases/latest'
 BINARY_NAME = 'cli-proxy-api'
 CODEX_DEFAULTS_PATH = '/v8/management/config/oauth/providers/codex/header-defaults'
+# The latest release of each client, as published to npm (the native updaters install the same).
+CLIENT_LATEST_URLS = {'claude': 'https://registry.npmjs.org/@anthropic-ai/claude-code/latest',
+                      'codex': 'https://registry.npmjs.org/@openai/codex/latest'}
+CLIENT_UPDATE_TIMEOUT = 600
+CLIENT_OUTPUT_TAIL = 600
 LATEST_TTL = 6 * 3600
 CHECK_SPACING = 60
 CLIENT_TTL = 300
@@ -131,6 +139,9 @@ class ProxyVersions:
         self.builtin_cache = (None, None)
         self.client_cache = {}
         self.job = {'phase': 'idle'}
+        self.client_latest_cache = {provider: None for provider in CLIENT_LATEST_URLS}
+        self.client_latest_checked_at = {provider: 0 for provider in CLIENT_LATEST_URLS}
+        self.client_jobs = {provider: {'phase': 'idle'} for provider in CLIENT_LATEST_URLS}
 
     # ------------------------------------------------------------ proxy reads
     def _request(self, method, path, payload=None):
@@ -268,6 +279,34 @@ class ProxyVersions:
             self.latest_cache = {**previous, 'checked_at': now, 'error': 'latest_unavailable'}
         return self.latest_cache
 
+    def client_latest(self, provider, force=False):
+        now = time.time()
+        cached = self.client_latest_cache[provider]
+        checked_at = self.client_latest_checked_at[provider]
+        if cached is not None and not force and now - checked_at < LATEST_TTL:
+            # Still fresh: a release a few hours old can wait for the next check.
+            return cached
+        if cached is not None and force and now - checked_at < CHECK_SPACING:
+            # Pressing Check now twice in a minute asks npm only once.
+            return cached
+        self.client_latest_checked_at[provider] = now
+        try:
+            version = str(json.loads(self.fetch(CLIENT_LATEST_URLS[provider])).get('version') or '').strip()
+            if STOCK_VERSION.fullmatch(version) is None:
+                raise ValueError('unexpected version')
+            self.client_latest_cache[provider] = {'version': version, 'checked_at': now, 'error': None}
+        except (OSError, URLError, HTTPError, ValueError, AttributeError, VersionError):
+            self.client_latest_cache[provider] = {**(cached or {}), 'checked_at': now, 'error': 'latest_unavailable'}
+        return self.client_latest_cache[provider]
+
+    def client_overview(self, provider, force):
+        installed = self.installed(provider)
+        latest = self.client_latest(provider, force)
+        update_available = is_newer(latest.get('version'), installed['version'])
+        with self.lock:
+            job = dict(self.client_jobs[provider])
+        return {'installed': installed, 'latest': latest, 'update_available': update_available, 'update': job}
+
     # ------------------------------------------------------------ overview
     def overview(self, force=False):
         running = self.running()
@@ -284,8 +323,8 @@ class ProxyVersions:
             'proxy': {'running': running, 'latest': public_latest, 'update_available': update_available,
                       'can_update': self.binary_path is not None and self.backup_dir is not None and bool(self.unit)},
             'update': job,
-            'claude': {'installed': self.installed('claude'), 'builtin': builtin.get('claude'), **claude},
-            'codex': {'installed': self.installed('codex'), 'builtin': builtin.get('codex'),
+            'claude': {**self.client_overview('claude', force), 'builtin': builtin.get('claude'), **claude},
+            'codex': {**self.client_overview('codex', force), 'builtin': builtin.get('codex'),
                       'pinned_agent': pinned_codex},
         }
 
@@ -295,6 +334,54 @@ class ProxyVersions:
         except ClaudeConfigurationError:
             raise VersionError(502, 't3_setting_not_saved') from None
         return self.overview()
+
+    # ------------------------------------------------------------ client update
+    def start_client_update(self, provider, version):
+        binary = self.client_binary(provider)
+        if binary is None:
+            # Neither T3 nor PATH names this client, so there is nothing to update.
+            raise VersionError(503, 'client_unavailable')
+        installed = self.installed(provider)['version']
+        if installed is None:
+            # Without the current version the result of the update can't be checked.
+            raise VersionError(409, 'client_version_unknown')
+        with self.lock:
+            if self.client_jobs[provider].get('phase') == 'updating':
+                # The updater is already running for this client.
+                raise VersionError(409, 'update_in_progress')
+            latest = self.client_latest_cache[provider] or {}
+            if latest.get('version') != version or not is_newer(version, installed):
+                # Only the release the owner saw on the page, and only when it is newer.
+                raise VersionError(409, 'not_latest')
+            self.client_jobs[provider] = {'phase': 'updating', 'from': installed, 'to': version,
+                                          'started_at': time.time(), 'finished_at': None, 'error': None}
+        threading.Thread(target=self._update_client, args=(provider, binary, version), daemon=True).start()
+        return self.overview()
+
+    def _finish_client(self, provider, phase, error=None, **extra):
+        with self.lock:
+            self.client_jobs[provider] = {**self.client_jobs[provider], 'phase': phase, 'error': error,
+                                          'finished_at': time.time(), **extra}
+
+    def _update_client(self, provider, binary, version):
+        try:
+            code, output = self.run([binary, 'update'], CLIENT_UPDATE_TIMEOUT)
+        except (OSError, subprocess.SubprocessError):
+            # The updater could not start or ran past the timeout.
+            self._finish_client(provider, 'failed', 'client_update_failed')
+            return
+        detail = output.strip()[-CLIENT_OUTPUT_TAIL:]
+        self.client_cache.pop(provider, None)
+        installed = self.installed(provider)['version']
+        if code != 0:
+            # The updater reported a failure; its last lines say why.
+            self._finish_client(provider, 'failed', 'client_update_failed', detail=detail)
+            return
+        if installed is None or is_newer(version, installed):
+            # It exited cleanly but the client still reports an older version.
+            self._finish_client(provider, 'failed', 'client_version_unchanged', detail=detail, installed=installed)
+            return
+        self._finish_client(provider, 'done', to=installed)
 
     # ------------------------------------------------------------ update
     def start_update(self, version):
