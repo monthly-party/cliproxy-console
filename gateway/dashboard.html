@@ -1189,9 +1189,16 @@ function providerSummary(all) {
     ${loaded < all.length && state.quota ? `<span class="tone-warn" data-tip="Accounts with a fresh provider snapshot. Stale ones show the last confirmed values.">${loaded}/${all.length} fresh</span>` : ''}`;
 }
 
-// The proxy marks an account as error when its saved login stops working
-// (refresh token expired or revoked). Only a new sign-in fixes it.
-const needsSignIn = (a) => a.status === 'error' && !a.disabled;
+// The proxy marks an account as error both when its saved login stops working
+// (refresh token expired or revoked) and when the provider refuses it for a usage
+// limit. The gateway labels which one; only a broken login needs a new sign-in.
+const isRateLimited = (a) => a.status === 'error' && a.error_kind === 'rate_limit';
+const needsSignIn = (a) => a.status === 'error' && !a.disabled && !isRateLimited(a);
+function limitChip(a) {
+  const reset = parseTime(a.next_retry_after);
+  const when = reset ? `The proxy tries it again at ${esc(stamp(reset))}.` : 'The proxy tries it again after the provider reset.';
+  return `<span class="chip chip--warn" ${tipAttr(`<b>Usage limit reached.</b><br>The sign-in still works. ${when}<hr>Signing in again does not lift the limit.`)}>Limit reached${reset ? ' · resets ' + esc(clock(reset)) : ''}</span>`;
+}
 function signInBanner(list) {
   const lost = list.filter(needsSignIn);
   if (!lost.length) return '';
@@ -1204,6 +1211,7 @@ function accountRow(a, colors) {
   const cache = a.q?.cache;
   const statusChip = a.disabled ? '<span class="chip chip--alarm">Disabled</span>'
     : needsSignIn(a) ? `<button class="chip chip--alarm" data-relogin="${esc(a.auth_index)}" ${tipAttr('<b>The proxy cannot use this sign-in.</b><br>The saved login has usually expired or been revoked. Click to sign in again; the new login replaces this one and keeps its settings.')}>Sign in again</button>`
+    : isRateLimited(a) ? limitChip(a)
     : a.unavailable ? '<span class="chip chip--alarm">Unavailable</span>'
     : a.status === 'active' ? '' : `<span class="chip chip--warn">${esc(a.status || 'Status unknown')}</span>`;
   const plan = a.q?.extras?.plan_type || a.plan_type;

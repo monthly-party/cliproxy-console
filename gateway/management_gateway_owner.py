@@ -47,6 +47,41 @@ def safe_activity(record):
             'window_minutes': 10, 'success': success, 'failed': failed}
 
 
+RATE_LIMIT_MARKERS = ('rate_limit_error', 'usage_limit_reached', 'rate limit', 'usage limit')
+
+
+def is_rate_limited(record):
+    """Whether the proxy's error is a usage limit, which clears by itself at the reset time."""
+    cooldowns = record.get('cooldowns')
+    # The proxy only sets a quota cooldown after the provider refuses for usage.
+    if isinstance(cooldowns, list) and any(is_quota_cooldown(cooldown) for cooldown in cooldowns):
+        return True
+    message = record.get('status_message')
+    # No message to read: nothing says this is a usage limit.
+    if not isinstance(message, str):
+        return False
+    lowered = message.lower()
+    return any(marker in lowered for marker in RATE_LIMIT_MARKERS)
+
+
+def is_quota_cooldown(cooldown):
+    return isinstance(cooldown, dict) and 'quota' in str(cooldown.get('reason', ''))
+
+
+def error_kind(record):
+    """Why an account in error cannot be used: 'rate_limit' waits for a reset, 'sign_in' needs a new login.
+
+    The raw status message is never passed to the page; only this label is.
+    """
+    # Only accounts the proxy marks as error have a reason to report.
+    if record.get('status') != 'error':
+        return None
+    # A usage limit is not a broken login; signing in again does not lift it.
+    if is_rate_limited(record):
+        return 'rate_limit'
+    return 'sign_in'
+
+
 def sanitize_accounts(content):
     document = json.loads(content)
     fields = {'id', 'name', 'provider', 'type', 'email', 'auth_index',
@@ -57,6 +92,9 @@ def sanitize_accounts(content):
         if not isinstance(record, dict) or record.get('provider', record.get('type')) not in {'claude', 'anthropic', 'codex'}:
             continue
         safe = {key: value for key, value in record.items() if key in fields}
+        kind = error_kind(record)
+        if kind is not None:
+            safe['error_kind'] = kind
         activity = safe_activity(record)
         if activity is not None:
             safe['activity'] = activity
