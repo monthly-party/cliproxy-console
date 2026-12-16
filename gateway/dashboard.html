@@ -501,6 +501,7 @@ dialog:not([open]) { opacity: 0; transform: scale(0.98); }
   <symbol id="i-eye" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8Z"/><circle cx="8" cy="8" r="2"/></symbol>
   <symbol id="i-eye-off" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6.6 3.7A6.6 6.6 0 0 1 8 3.5C12 3.5 14.5 8 14.5 8a12 12 0 0 1-1.8 2.4M4.1 4.9C2.5 6.1 1.5 8 1.5 8S4 12.5 8 12.5a6.4 6.4 0 0 0 3.3-.9M6.6 6.6a2 2 0 0 0 2.8 2.8M2 2l12 12"/></symbol>
   <symbol id="i-sliders" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M2.5 4.5h7M12.5 4.5h1M2.5 11.5h1M6.5 11.5h7"/><circle cx="11" cy="4.5" r="1.5"/><circle cx="5" cy="11.5" r="1.5"/></symbol>
+  <symbol id="i-block" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="8" cy="8" r="6"/><path d="m4 4 8 8"/></symbol>
   <symbol id="i-x" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="m4 4 8 8M12 4l-8 8"/></symbol>
   <!-- Makers' marks as published on svgl.app (T3 Code's from its own repository). One-colour marks take the text colour. -->
   <symbol id="i-claude" viewBox="0 0 256 257"><path fill="#D97757" d="m50.228 170.321 50.357-28.257.843-2.463-.843-1.361h-2.462l-8.426-.518-28.775-.778-24.952-1.037-24.175-1.296-6.092-1.297L0 125.796l.583-3.759 5.12-3.434 7.324.648 16.202 1.101 24.304 1.685 17.629 1.037 26.118 2.722h4.148l.583-1.685-1.426-1.037-1.101-1.037-25.147-17.045-27.22-18.017-14.258-10.37-7.713-5.25-3.888-4.925-1.685-10.758 7-7.713 9.397.649 2.398.648 9.527 7.323 20.35 15.75L94.817 91.9l3.889 3.24 1.555-1.102.195-.777-1.75-2.917-14.453-26.118-15.425-26.572-6.87-11.018-1.814-6.61c-.648-2.723-1.102-4.991-1.102-7.778l7.972-10.823L71.42 0 82.05 1.426l4.472 3.888 6.61 15.101 10.694 23.786 16.591 32.34 4.861 9.592 2.592 8.879.973 2.722h1.685v-1.556l1.36-18.211 2.528-22.36 2.463-28.776.843-8.1 4.018-9.722 7.971-5.25 6.222 2.981 5.12 7.324-.713 4.73-3.046 19.768-5.962 30.98-3.889 20.739h2.268l2.593-2.593 10.499-13.934 17.628-22.036 7.778-8.749 9.073-9.657 5.833-4.601h11.018l8.1 12.055-3.628 12.443-11.342 14.388-9.398 12.184-13.48 18.147-8.426 14.518.778 1.166 2.01-.194 30.46-6.481 16.462-2.982 19.637-3.37 8.88 4.148.971 4.213-3.5 8.62-20.998 5.184-24.628 4.926-36.682 8.685-.454.324.519.648 16.526 1.555 7.065.389h17.304l32.21 2.398 8.426 5.574 5.055 6.805-.843 5.184-12.962 6.611-17.498-4.148-40.83-9.721-14-3.5h-1.944v1.167l11.666 11.406 21.387 19.314 26.767 24.887 1.36 6.157-3.434 4.86-3.63-.518-23.526-17.693-9.073-7.972-20.545-17.304h-1.36v1.814l4.73 6.935 25.017 37.59 1.296 11.536-1.814 3.76-6.481 2.268-7.13-1.297-14.647-20.544-15.1-23.138-12.185-20.739-1.49.843-7.194 77.448-3.37 3.953-7.778 2.981-6.48-4.925-3.436-7.972 3.435-15.749 4.148-20.544 3.37-16.333 3.046-20.285 1.815-6.74-.13-.454-1.49.194-15.295 20.999-23.267 31.433-18.406 19.702-4.407 1.75-7.648-3.954.713-7.064 4.277-6.286 25.47-32.405 15.36-20.092 9.917-11.6-.065-1.686h-.583L44.07 198.125l-12.055 1.555-5.185-4.86.648-7.972 2.463-2.593 20.35-13.999-.064.065Z"/></symbol>
@@ -547,6 +548,18 @@ dialog:not([open]) { opacity: 0; transform: scale(0.98); }
 <div class="menu" id="menu" role="menu" data-state="closed" hidden></div>
 <div class="tip" id="tip" role="tooltip" data-state="closed" hidden></div>
 <div class="toasts" id="toasts" aria-live="polite"></div>
+
+<dialog id="dlg-block" aria-labelledby="block-title" aria-describedby="block-description">
+  <div class="dlg-head"><h2 id="block-title">Block account?</h2></div>
+  <div class="dlg-body">
+    <p style="margin:0"><b id="block-who"></b></p>
+    <p style="margin:0" id="block-description">Current requests can finish. New requests, including those from existing sessions, will use another eligible account. If none is available, the request will fail.</p>
+  </div>
+  <div class="dlg-foot">
+    <button class="btn" data-close autofocus>Cancel</button>
+    <button class="btn btn--danger" id="block-confirm">Block account</button>
+  </div>
+</dialog>
 
 <dialog id="dlg-remove" aria-labelledby="remove-title">
   <div class="dlg-head"><h2 id="remove-title">Remove from proxy?</h2></div>
@@ -1091,8 +1104,13 @@ function overviewPage() {
   const u = state.usage24;
   const shown = list.filter((a) => (state.provider === 'all' || a.provider === state.provider) &&
     (!state.filter || (a.email || '').toLowerCase().includes(state.filter)));
-  const ready = list.filter((a) => a.status === 'active' && !a.disabled && !a.unavailable).length;
-  const weeklyAll = list.map((a) => ({ a, r: remaining(windowsOf(a).weekly), w: windowsOf(a).weekly })).filter((x) => x.r != null);
+  const enabled = list.filter((a) => !a.disabled);
+  const ready = enabled.filter((a) => a.status === 'active' && !a.unavailable).length;
+  const accountNotes = [];
+  if (list.length > enabled.length) accountNotes.push(`${list.length - enabled.length} blocked`);
+  if (enabled.length > ready) accountNotes.push(`${enabled.length - ready} need attention`);
+  const accountSummary = accountNotes.join(' · ') || 'All routing';
+  const weeklyAll = enabled.map((a) => ({ a, r: remaining(windowsOf(a).weekly), w: windowsOf(a).weekly })).filter((x) => x.r != null);
   const lowest = weeklyAll.slice().sort((p, q) => p.r - q.r)[0];
   const resets = weeklyAll.map((x) => ({ ...x, t: parseTime(x.w.reset_at) })).filter((x) => x.t && x.t > state.now).sort((p, q) => p.t - q.t);
   const series = (u?.series || []).map((p) => p.total || 0);
@@ -1125,7 +1143,7 @@ function overviewPage() {
     <div class="tile">
       <div class="label">Accounts</div>
       <div class="value">${state.credentials ? `${ready}<small>/ ${list.length} ready</small>` : skel(48)}</div>
-      <div class="foot">${state.credentials ? (list.length - ready ? `<span class="tone-warn">${list.length - ready} need attention</span>` : 'All routing') : '&nbsp;'}</div></div>
+      <div class="foot"><span class="${enabled.length > ready ? 'tone-warn' : ''}">${state.credentials ? accountSummary : '&nbsp;'}</span></div></div>
   </section>`;
 
   const groups = ['claude', 'codex'].filter((p) => state.provider === 'all' || state.provider === p).map((p) => {
@@ -1134,7 +1152,7 @@ function overviewPage() {
     return `<section class="group" aria-labelledby="g-${p}">
       <div class="group-head">
         <h2 id="g-${p}">${provIcon(p)}${provName(p)} <span class="muted" style="font-weight:500;font-size:0.8125rem">${all.length}</span></h2>
-        <div class="sum">${providerSummary(all)}</div>
+        <div class="sum">${providerSummary(enabled.filter((a) => a.provider === p))}</div>
         ${p === 'codex' && state.fast?.enabled ? `<a class="chip chip--signal" href="#/settings" data-tip="Fast mode is on for every Codex request through the proxy. Change it in Settings.">${icon('bolt', 'icon icon--sm')}Fast</a>` : ''}
         <button class="btn btn--sm" data-add="${p}">${icon('plus', 'icon icon--sm')}Add</button>
       </div>
@@ -1209,7 +1227,7 @@ function signInBanner(list) {
 function accountRow(a, colors) {
   const { weekly, five, scoped } = windowsOf(a);
   const cache = a.q?.cache;
-  const statusChip = a.disabled ? '<span class="chip chip--alarm">Disabled</span>'
+  const statusChip = a.disabled ? '<span class="chip chip--alarm" data-tip="No new requests can use this account, even in existing sessions.">Blocked</span>'
     : needsSignIn(a) ? `<button class="chip chip--alarm" data-relogin="${esc(a.auth_index)}" ${tipAttr('<b>The proxy cannot use this sign-in.</b><br>The saved login has usually expired or been revoked. Click to sign in again; the new login replaces this one and keeps its settings.')}>Sign in again</button>`
     : isRateLimited(a) ? limitChip(a)
     : a.unavailable ? '<span class="chip chip--alarm">Unavailable</span>'
@@ -1219,7 +1237,7 @@ function accountRow(a, colors) {
   const preferred = pref?.preferred_auth_index === a.auth_index;
   const prio = a.quota_priority;
   let prioChip = '';
-  if (prio && !preferred) {
+  if (prio && !preferred && !a.disabled) {
     const reason = PRIORITY_REASONS[prio.reasonCode] || '';
     const scope = 'Expected for a new session from quota and reset time; the proxy still checks model, sign-in, cooldown, configured priority and session affinity.';
     const map = {
@@ -1254,11 +1272,14 @@ function accountRow(a, colors) {
   const spark = (a.u?.series || []).map((p) => p.total || 0);
   const saving = state.savingPriority === a.provider;
   const conflict = pref?.status === 'conflict';
-  const prioTip = preferred
+  let prioTip = preferred
     ? 'Preferred account. If exhausted, unavailable, or unsupported for the model, fall back using automatic reset order.<hr>Applies to new bindings and genuine failover; existing sticky sessions keep their account.'
     : conflict ? 'More than one native priority is present. Mark one account or unmark to return to automatic order.'
     : 'Prefer this account when it is eligible; selecting it replaces the other priority account for this provider.<hr>Applies to new bindings and genuine failover; existing sticky sessions keep their account.';
 
+  if (a.disabled) prioTip = 'Unblock the account to use it for routing. Its priority is saved.';
+  const priorityLocked = saving || !pref || a.disabled;
+  const changingBlock = state.busy.has(a.auth_index);
   const live = liveOf(a.auth_index);
   return `<article class="acct${live?.in_flight ? ' acct--live' : ''}${needsSignIn(a) ? ' acct--signin' : ''}" data-index="${esc(a.auth_index)}">
     <span class="swatch" style="background:${colors[a.auth_index]}" aria-hidden="true"></span>
@@ -1271,11 +1292,11 @@ function accountRow(a, colors) {
       <span class="big">${compact(tokens24)}${sparkline(spark, colors[a.auth_index], 56, 18)}</span>
       <span class="sub"><b>${moneyShort(a.u?.cost || 0)}</b> · ${compact(tokens7)} wk${lastUsed(a) ? ' · ' + esc(ago(lastUsed(a))) : ''}</span></div>
     <div class="facts-col">
-      <button class="prio" data-prio="${esc(a.auth_index)}" aria-pressed="${preferred}" ${saving || !pref ? 'disabled' : ''} ${tipAttr(esc(prioTip))}
+      <button class="prio" data-prio="${esc(a.auth_index)}" aria-pressed="${preferred}" ${priorityLocked ? 'disabled' : ''} ${tipAttr(esc(prioTip))}
         aria-label="${preferred ? 'Unmark priority for ' : 'Mark as priority: '}${esc(a.email || 'this account')}">${saving ? `<svg class="icon icon--sm spin"><use href="#i-refresh"/></svg>` : icon('star', 'icon icon--sm')}${preferred ? 'Priority' : conflict ? 'Conflict' : 'Priority'}</button>
       <div class="facts"><span ${tipAttr(actTip)}>${icon('bolt', 'icon icon--sm')}${reqs10 ?? '–'}</span>${resetFact}</div>
     </div>
-    <button class="btn btn--icon btn--ghost" data-actions="${esc(a.auth_index)}" aria-haspopup="menu" aria-expanded="false" aria-label="Actions for ${esc(a.email || 'account')}">${icon('dots')}</button>
+    <button class="btn btn--icon btn--ghost" data-actions="${esc(a.auth_index)}" ${changingBlock ? 'disabled' : ''} aria-haspopup="menu" aria-expanded="false" aria-label="Actions for ${esc(a.email || 'account')}">${icon('dots')}</button>
   </article>`;
 }
 
@@ -1289,7 +1310,7 @@ function lastUsed(a) {
 function liveChip(index) {
   const live = liveOf(index);
   if (!live) return '';
-  const sessions = live.sessions ? `${live.sessions} sticky session${live.sessions > 1 ? 's' : ''} in the last 30 min. New requests in those sessions stay on this account.` : 'No sticky sessions in the last 30 min.';
+  const sessions = live.sessions ? `${live.sessions} sticky session${live.sessions > 1 ? 's' : ''} in the last 30 min. Sessions stay here while the account is eligible.` : 'No sticky sessions in the last 30 min.';
   if (live.in_flight) {
     const rows = live.requests.map((r) => `<div class="row"><span>${modelLogo(r.model)}${esc(r.model)}${r.fallback ? ' · failover' : r.new_binding ? ' · new session' : ''}</span><span>${duration(r.running_seconds * 1000).replace(/^0m$/, '<1m')}</span></div>`).join('');
     return `<span class="chip chip--live" ${tipAttr(`<b>${live.in_flight} request${live.in_flight > 1 ? 's' : ''} running on this account</b><hr>${rows}<hr>${esc(sessions)}`)}><span class="dot dot--ok dot--live"></span>Serving ${live.in_flight}</span>`;
@@ -1697,8 +1718,11 @@ function renderPulse() {
 
 /* ------------------------------------------------------------------- loads */
 async function loadAccounts() {
+  const previous = state.credentials;
   try {
     const [cred, quota] = await Promise.all([api('/credentials'), api('/dashboard/quota')]);
+    // A newer account list already replaced this one.
+    if (state.credentials !== previous) return;
     state.credentials = cred; state.quota = quota; state.proxyOk = true;
   } catch (e) { state.proxyOk = false; if (!state.credentials) toast('Accounts could not be loaded. Check the proxy and retry.', 'alarm'); }
 }
@@ -1859,6 +1883,36 @@ async function checkUsage(index) {
     else toast(`Usage checked for ${displayName(a)}.`);
   } catch { toast('Usage could not be checked. Retry when the provider is available.', 'alarm'); }
   await loadAccounts(); render();
+}
+
+async function changeBlock(account) {
+  const index = account.auth_index;
+  // Only one change per account can be pending.
+  if (state.busy.has(index)) return;
+  state.busy.add(index);
+  render();
+  try {
+    const body = { provider: account.provider, authIndex: index, disabled: !account.disabled };
+    state.credentials = await api('/account-status', { method: 'POST', body });
+    const action = account.disabled ? 'unblocked' : 'blocked';
+    toast(`${displayName(account)} ${action}.`);
+  } catch {
+    await loadAccounts();
+    toast('Could not confirm the change. Check the account status before trying again.', 'alarm');
+  } finally {
+    state.busy.delete(index);
+    render();
+  }
+}
+
+function askBlock(account) {
+  const dialog = $('#dlg-block');
+  $('#block-who').innerHTML = emailHTML(account.auth_index, 'this account', 'dialog') + ' · ' + provName(account.provider);
+  $('#block-confirm').onclick = () => {
+    dialog.close();
+    changeBlock(account);
+  };
+  dialog.showModal();
 }
 
 let removing = null;
@@ -2161,12 +2215,18 @@ document.addEventListener('click', (e) => {
   else if (t.dataset.actions) {
     if (menuFor === t) { closeMenu(); return; }
     const index = t.dataset.actions;
+    const account = accounts().find((a) => a.auth_index === index);
+    // A refresh may have removed the selected account.
+    if (!account) return;
+    const blockAction = { label: 'Block account…', icon: 'block', run: () => askBlock(account) };
+    const unblockAction = { label: 'Unblock account', icon: 'refresh', run: () => changeBlock(account) };
     openMenu(t, [
       { label: 'Check usage', icon: 'refresh', run: () => checkUsage(index) },
       { label: 'Sign in again…', icon: 'ext', run: () => startRelogin(index) },
       { label: 'View requests', icon: 'list', run: () => { state.reqFilter = { account: index, failed: '', model: '' }; state.requests = null; location.hash = '#/requests'; } },
-      { label: 'Use reset ticket…', icon: 'ticket', disabled: ticketCount(accounts().find((x) => x.auth_index === index)) < 1, run: () => askReset(index) },
+      { label: 'Use reset ticket…', icon: 'ticket', disabled: ticketCount(account) < 1, run: () => askReset(index) },
       '-',
+      account.disabled ? unblockAction : blockAction,
       { label: 'Remove from proxy', icon: 'trash', danger: true, run: () => askRemove(index) },
     ]);
   }

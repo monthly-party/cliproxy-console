@@ -1,4 +1,4 @@
-"""Narrow owner preference operations using native persistent priority metadata.
+"""Owner controls for native account priority and routing eligibility.
 
 No credential files, config or inference endpoints are read or written here.
 Native priority changes preserve the running selector and established affinity.
@@ -21,8 +21,8 @@ class PreferenceError(Exception):
         super().__init__(code)
 
 
-def preference_records(content):
-    """Copy only account selectors and integer priorities from the native DTO."""
+def account_records(content):
+    """Resolve account selectors from the proxy's current list of saved sign-ins."""
     document = json.loads(content)
     records = []
     for item in document.get('files', []):
@@ -36,13 +36,27 @@ def preference_records(content):
             raise PreferenceError(503, 'preference_metadata_unavailable')
         if not isinstance(name, str) or not name or len(name) > 512 or '/' in name or '\\' in name:
             raise PreferenceError(503, 'preference_metadata_unavailable')
-        priority = item.get('priority', 0)
-        if type(priority) is not int or priority not in (0, 1, 2):
-            raise PreferenceError(409, 'unmanaged_priority')
-        records.append({'provider': provider, 'auth_index': index, 'name': name, 'priority': priority})
+        records.append({'provider': provider, 'auth_index': index, 'name': name,
+                        'priority': item.get('priority', 0), 'disabled': item.get('disabled')})
     if len(records) > 64 or len({r['auth_index'] for r in records}) != len(records):
         raise PreferenceError(503, 'preference_metadata_unavailable')
     return records
+
+
+def preference_records(content):
+    records = account_records(content)
+    for row in records:
+        if type(row['priority']) is not int or row['priority'] not in (0, 1, 2):
+            raise PreferenceError(409, 'unmanaged_priority')
+    return records
+
+
+def selected_account(content, provider, auth_index):
+    for row in account_records(content):
+        if row['provider'] == provider and row['auth_index'] == auth_index:
+            # Both selectors must still refer to the same saved sign-in.
+            return row
+    raise PreferenceError(404, 'account_unavailable')
 
 
 def provider_preference(records, provider):
@@ -94,6 +108,23 @@ class AccountPreferences:
 
     def read(self):
         return self.request('GET', '/credentials')
+
+    def set_disabled(self, provider, auth_index, disabled):
+        with self.lock:
+            content = self.read()
+            account = selected_account(content, provider, auth_index)
+            if account['disabled'] is disabled:
+                # A repeated command already has the requested result.
+                return content
+            # Native disablement excludes even accounts bound to existing sessions.
+            self.request('PATCH', '/credentials/status', {
+                'name': account['name'], 'auth_index': auth_index, 'disabled': disabled,
+            })
+            current = self.read()
+            confirmed = selected_account(current, provider, auth_index)
+            if confirmed['name'] != account['name'] or confirmed['disabled'] is not disabled:
+                raise PreferenceError(502, 'account_status_not_confirmed')
+            return current
 
     def _patch(self, row, priority):
         self.request('PATCH', '/credentials/fields', {'name': row['name'], 'priority': priority})

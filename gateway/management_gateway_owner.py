@@ -243,6 +243,13 @@ def validate_request(method, raw_path, body):
         if set(payload) != {'version'} or not isinstance(payload['version'], str) \
                 or not re.fullmatch(r'\d{1,4}\.\d{1,4}\.\d{1,4}', payload['version']):
             raise ValueError('Exact release version required')
+    elif method == 'POST' and route == '/account-status' and not params:
+        import re
+        if set(payload) != {'provider', 'authIndex', 'disabled'} or type(payload['disabled']) is not bool:
+            raise ValueError('Account status requires a single boolean')
+        if payload['provider'] not in ('claude', 'codex') or not isinstance(payload['authIndex'], str) \
+                or not re.fullmatch(r'[a-zA-Z0-9_-]{1,256}', payload['authIndex']):
+            raise ValueError('Invalid account selector')
     elif method == 'POST' and route == '/account-preference' and not params:
         if set(payload) != {'provider', 'authIndex', 'expectedRevision'}:
             raise ValueError('Exact preference fields required')
@@ -498,12 +505,17 @@ class Gateway(BaseHTTPRequestHandler):
             except (OSError, ValueError, TypeError, KeyError):
                 self.reply(502, b'{"error":"Quota collector unavailable"}')
             return
-        if self.account_preferences is not None and ((self.command == 'GET' and path == PREFIX + '/credentials')
-                or (self.command == 'POST' and path == PREFIX + '/account-preference')):
+        account_actions = {PREFIX + '/account-preference', PREFIX + '/account-status'}
+        if self.account_preferences is not None and (path in account_actions
+                or (self.command == 'GET' and path == PREFIX + '/credentials')):
             try:
                 with self.account_preferences.lock:
                     if self.command == 'GET':
                         content = self.account_preferences.read()
+                    elif path == PREFIX + '/account-status':
+                        payload = json.loads(body)
+                        content = self.account_preferences.set_disabled(
+                            payload['provider'], payload['authIndex'], payload['disabled'])
                     else:
                         payload = json.loads(body)
                         content = self.account_preferences.change(payload['provider'], payload['authIndex'], payload['expectedRevision'])
@@ -513,7 +525,7 @@ class Gateway(BaseHTTPRequestHandler):
             except (OSError, ValueError, TypeError, KeyError):
                 self.reply(502, b'{"error":"preference_backend_unavailable"}')
             return
-        if path == PREFIX + '/account-preference':
+        if path in account_actions:
             self.reply(503, b'{"error":"preference_unavailable"}')
             return
         connection = HTTPConnection(PROXY_HOST, PROXY_PORT, timeout=60)
