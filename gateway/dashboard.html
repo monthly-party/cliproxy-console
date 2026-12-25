@@ -21,7 +21,7 @@
   --bg: #0b0e13; --surface: #10141b; --surface-2: #161c25; --surface-3: #1d2530; --hover: #19212b;
   --ink: #e6edf5; --ink-2: #a3b2c3; --ink-3: #6f8399;
   --rule: #1f2833; --rule-2: #2e3a48;
-  --bar: #a9b4c1; --signal: #ffa94d; --signal-dim: rgba(255, 169, 77, 0.14);
+  --signal: #ffa94d; --signal-dim: rgba(255, 169, 77, 0.14);
   --alarm: #ff7b84; --alarm-dim: rgba(255, 123, 132, 0.14);
   --warn: #f5d061; --warn-dim: rgba(245, 208, 97, 0.14);
   --ok: #6fdc8c; --ok-dim: rgba(111, 220, 140, 0.13);
@@ -40,7 +40,7 @@
     --bg: #f3f5f8; --surface: #ffffff; --surface-2: #f2f5f9; --surface-3: #e7ecf2; --hover: #f0f4f8;
     --ink: #101820; --ink-2: #44525f; --ink-3: #66788a;
     --rule: #e1e7ee; --rule-2: #c7d1dc;
-    --bar: #7d8a99; --signal: #b55a00; --signal-dim: rgba(181, 90, 0, 0.1);
+    --signal: #b55a00; --signal-dim: rgba(181, 90, 0, 0.1);
     --alarm: #c42b3c; --alarm-dim: rgba(196, 43, 60, 0.09);
     --warn: #9a6b00; --warn-dim: rgba(154, 107, 0, 0.1);
     --ok: #237a3b; --ok-dim: rgba(35, 122, 59, 0.1);
@@ -247,8 +247,10 @@ main:focus { outline: none; }
 .acct > .who { grid-area: who; }
 .acct > .gauge { grid-area: gauge; }
 .acct > .ticket { grid-area: ticket; justify-self: start; margin-top: -0.3rem; }
-.acct > .prio { grid-area: star; margin-top: -2px; }
-.acct > [data-actions] { grid-area: menu; margin: -4px -0.4rem -4px 0; }
+/* The star and the menu are taller than the 24px name line, more so for fingers: both centre on it. */
+.acct > :is(.prio, [data-actions]) { --size: 32px; width: var(--size); height: var(--size); margin-block: calc((24px - var(--size)) / 2); }
+.acct > .prio { --size: 28px; grid-area: star; }
+.acct > [data-actions] { grid-area: menu; margin-right: -0.4rem; }
 .who { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: start; gap: 0.15rem; min-width: 0; }
 .who .email { font-weight: 650; max-width: 100%; line-height: 24px; overflow-wrap: anywhere; }
 .who .email .masked { font-weight: 650; }
@@ -260,22 +262,43 @@ main:focus { outline: none; }
 .text-btn:disabled { opacity: 0.55; cursor: default; }
 
 .gauge { display: grid; grid-template-columns: minmax(0, 1fr) 4.75rem; align-items: center; gap: 0.4rem 0.8rem; min-width: 0; }
-.acct--blocked .bar { opacity: 0.5; }
 .acct--blocked .left:not(.left--slim) { color: var(--ink-3); }
-.bar { position: relative; height: 24px; border-radius: 7px; background: var(--surface-3); }
-.bar i { position: absolute; inset: 0; border-radius: inherit; background: var(--bar); transition: clip-path 240ms var(--ease-out); }
-.bar i.warn { background: var(--warn); }
-.bar i.alarm { background: var(--alarm); }
-.bar u { position: absolute; top: -4px; bottom: -4px; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--ink); box-shadow: 0 0 0 1.5px var(--surface); }
-.bar--slim { height: 8px; border-radius: 4px; }
-.bar--slim i { background: color-mix(in srgb, var(--bar) 65%, var(--surface-3)); }
-.bar--slim u { display: none; }
+/* The bar is a small LED screen showing the sunrise from orbit. Lit dots are the quota left and end at the
+   horizon; past it the dots are dark, already used. The screen stays dark in both themes, as a real one does.
+   The colours and the moving light are layers that only slide, under one still grid of dots. */
+.gauge .bar { --dot: 4px; position: relative; height: 24px; border-radius: 5px; container: bar / inline-size; }
+.screen { position: absolute; inset: 0; overflow: hidden; border-radius: inherit; background: #19202b; }
+.screen::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.07), inset 0 0 7px rgba(0, 0, 0, 0.5);
+  background: radial-gradient(circle, transparent calc(var(--dot) * 0.36), rgba(6, 8, 12, 0.84) calc(var(--dot) * 0.5)) 0 0 / var(--dot) var(--dot); }
+.screen i { --lit: calc(var(--fill) * 1cqw); position: absolute; inset: 0; clip-path: inset(0 calc(100% - var(--lit)) 0 0); transition: clip-path 280ms var(--ease-out); }
+.screen i::before { content: ""; position: absolute; inset: 0; transform: translateX(calc(var(--lit) - 100%)); transition: transform 280ms var(--ease-out);
+  background: linear-gradient(290deg, #ff6a1f 7px, #ffb066 14px, #fff1dc 24px, #fff 34px, #b9e0ff 60px, #6bb9ff 110px, #3d90e6 190px, #2b6fbd); }
+.screen i.warn::before { background: linear-gradient(290deg, #fff3d0 6px, #ffd966 24px, #ffb52e 80px, #e08a12); }
+.screen i.alarm::before { background: linear-gradient(290deg, #ffd9c2 4px, #ff7a5c 14px, #ff4a4a 40px, #c92b38); }
+/* Whole dots only: the light never ends halfway through one. */
+@supports (width: round(1px, 1px)) { .screen i { --lit: round(calc(var(--fill) * 1cqw), var(--dot)); } }
+@starting-style { .screen i { clip-path: inset(0 100% 0 0); } .screen i::before { transform: translateX(-100%); } }
+/* A band of light passes over the lit dots, one row after the next, so the list reads as one slanted sunrise. */
+.screen i::after { content: ""; position: absolute; inset: 0 auto 0 0; width: 120px; opacity: 0.7; transform: translateX(-120px); animation: sweep 6s linear infinite;
+  background: linear-gradient(290deg, transparent, #fff 45%, transparent); }
+.acct:nth-child(4n+2) .screen i::after { animation-delay: 220ms; }
+.acct:nth-child(4n+3) .screen i::after { animation-delay: 440ms; }
+.acct:nth-child(4n) .screen i::after { animation-delay: 660ms; }
+@keyframes sweep { from { animation-timing-function: steps(60); } 65%, 100% { transform: translateX(100cqw); } }
+.gauge .bar u { position: absolute; top: -4px; bottom: -4px; left: calc(var(--time) * 1cqw); width: 2px; margin-left: -1px; border-radius: 1px; background: #fff; box-shadow: 0 0 0 2px #06080c; }
+.gauge .bar--slim { height: 8px; border-radius: 3px; }
+.bar--slim i { opacity: 0.8; }
+/* A blocked account is a screen on standby. */
+.acct--blocked .screen { filter: grayscale(1) brightness(0.55); }
+.acct--blocked .screen i::after { display: none; }
 .left { font-size: 1.25rem; font-weight: 700; letter-spacing: -0.02em; line-height: 24px; }
 .left--slim { font-size: 0.75rem; font-weight: 400; letter-spacing: 0; line-height: 1.2; color: var(--ink-3); white-space: nowrap; }
 .left--slim b { color: var(--ink-2); font-weight: 650; }
 .left--slim b.tone-alarm { color: var(--alarm); }
-.gate { grid-column: 1 / -1; display: flex; align-items: center; justify-content: center; gap: 0.45rem; height: 32px; border: 1px dashed color-mix(in srgb, var(--alarm) 60%, transparent); border-radius: 7px;
-  background: var(--alarm-dim); color: var(--alarm); font: inherit; font-size: 0.8125rem; font-weight: 650; cursor: pointer; transition: transform 140ms var(--ease-out); animation: signin 900ms var(--ease-in-out) 3; }
+/* No sign-in, no picture: the screen is dead and offers the way back. */
+.gate { grid-column: 1 / -1; display: flex; align-items: center; justify-content: center; gap: 0.45rem; height: 32px; border: 0; border-radius: 5px; color: #ff9aa1; font: inherit; font-size: 0.8125rem; font-weight: 650; cursor: pointer;
+  background: radial-gradient(closest-side, #1c0d12 45%, transparent) center / 260px 200% no-repeat, radial-gradient(circle, transparent 1.44px, rgba(12, 6, 9, 0.84) 2px) 0 0 / 4px 4px, #5c2029;
+  transition: transform 140ms var(--ease-out); animation: signin 900ms var(--ease-in-out) 3; }
 .gate:active { transform: scale(0.99); }
 /* Pulses three times when the login breaks, then holds still: the banner keeps the alert up. */
 @keyframes signin { 50% { opacity: 0.45; } }
@@ -316,7 +339,7 @@ button.chip:active { transform: scale(0.97); }
 @media (hover: hover) and (pointer: fine) { button.chip--alarm:hover { border-color: var(--alarm); } }
 
 .prio {
-  display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 5px; background: transparent; color: var(--ink-3); cursor: pointer;
+  display: grid; place-items: center; padding: 0; border: 0; border-radius: 5px; background: transparent; color: var(--ink-3); cursor: pointer;
   transition: transform 140ms var(--ease-out), color 140ms ease, background-color 140ms ease;
 }
 .prio:active:not(:disabled) { transform: scale(0.94); }
@@ -337,11 +360,12 @@ button.chip:active { transform: scale(0.97); }
   .ticket:hover { background: var(--surface-3); }
 }
 @media (pointer: coarse) {
-  .prio { width: 36px; height: 36px; }
+  .acct > .prio { --size: 36px; }
   .ticket { min-height: 36px; }
   .text-btn { min-height: 32px; }
   .menu button { min-height: 44px; }
 }
+@container accounts (min-width: 740px) { @media (pointer: coarse) { .acct > .ticket { margin-block: -6px; } } }
 /* Hold to confirm: slow and deliberate while pressing, snappy on release. */
 .hold { position: relative; overflow: hidden; isolation: isolate; }
 .hold .fill { position: absolute; inset: 0; z-index: -1; background: color-mix(in srgb, #000 22%, var(--signal)); clip-path: inset(0 100% 0 0); transition: clip-path 200ms var(--ease-out); }
@@ -527,6 +551,7 @@ dialog:not([open]) { opacity: 0; transform: scale(0.98); transition-duration: 14
   .mast-right { gap: 0.15rem; }
   .toggle span { display: none; }
   .btn--icon { width: 40px; height: 40px; }
+  .acct > [data-actions] { --size: 40px; }
   main { padding: 0.75rem max(var(--gutter), env(safe-area-inset-right)) calc(var(--tabbar) + env(safe-area-inset-bottom) + 1.5rem) max(var(--gutter), env(safe-area-inset-left)); }
   .page, .grid-2, .grid-3 { gap: 0.7rem; }
 
@@ -568,7 +593,7 @@ dialog:not([open]) { opacity: 0; transform: scale(0.98); transition-duration: 14
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; }
   .menu, .tip, dialog, .toast { transition-property: opacity !important; transform: none !important; }
   :is(.btn, .seg button, .prio, .ticket, .gate, .text-btn, .masked, .chip, .tabbar a):active { transform: none !important; }
-  .bar i, .rank .bar i, .toggle input::after { transition: none; }
+  .screen i, .screen i::before, .rank .bar i, .toggle input::after { transition: none; }
   .hold .fill { clip-path: none; opacity: 0; transition: opacity 200ms ease; }
   .hold[data-holding] .fill { opacity: 1; transition: opacity 1200ms linear; }
 }
@@ -721,7 +746,7 @@ const API = '/v8/management';
 const TZ = -new Date().getTimezoneOffset();
 const SLOTS = 8;
 const LOW = 40, CRITICAL = 15;           // remaining-% thresholds, as in the previous console
-const BAR_HELP = '<b>How to read a bar</b><br>The fill is what is left this week. The line is the time left until it resets.<hr>A fill that reaches past the line has quota to spare. One that stops short is being used faster than the week passes.';
+const BAR_HELP = '<b>How to read a bar</b><br>The light is what is left this week. The line is the time left until it resets.<hr>Light that reaches past the line has quota to spare. Light that stops short is being used faster than the week passes.<hr>Blue is plenty, amber is under 40%, red is under 15%.';
 const QUOTA_NOTE = 'Usage and reset times come from the provider. Credentials stay on the proxy; no reset credits are spent.';
 const VERSION_ERRORS = {
   update_in_progress: 'An update is already running.',
@@ -1473,7 +1498,9 @@ function limitBar(w, name, slim = '') {
   const left = remaining(w), time = left == null ? null : timeLeft(w);
   // A sliver stays visible until a limit is really gone.
   const fill = left ? Math.max(1.5, left) : 0;
-  return `<div class="bar ${slim}" role="progressbar" aria-label="${esc(name)} left" aria-valuemin="0" aria-valuemax="100" ${left == null ? '' : `aria-valuenow="${Math.round(left)}"`} data-tip="${esc(limitHelp(w, name))}"><i class="${tone(left)}" style="clip-path:inset(0 ${100 - fill}% 0 0 round 7px)"></i>${time == null ? '' : `<u style="left:${(time * 100).toFixed(1)}%"></u>`}</div>`;
+  const label = `role="progressbar" aria-label="${esc(name)} left" aria-valuemin="0" aria-valuemax="100" ${left == null ? '' : `aria-valuenow="${Math.round(left)}"`} data-tip="${esc(limitHelp(w, name))}"`;
+  const mark = time == null || slim ? '' : `<u style="--time:${(time * 100).toFixed(1)}"></u>`;
+  return `<div class="bar ${slim}" ${label}><span class="screen"><i class="${tone(left)}" style="--fill:${fill.toFixed(1)}"></i></span>${mark}</div>`;
 }
 function accountGauge(a) {
   if (needsSignIn(a)) return `<button class="gate" data-relogin="${esc(a.auth_index)}" ${tipAttr('<b>The proxy cannot use this sign-in.</b><br>It has usually expired or been revoked. A new login replaces it and keeps its settings.')}>${icon('key')}Sign in again</button>`;
@@ -1524,6 +1551,10 @@ function lastUsed(a) {
   const seen = Math.max((live?.last_finished_at || 0), (live?.last_started_at || 0), (a.u?.last_used || 0), (a.w?.last_used || 0));
   return seen ? seen * 1000 : null;
 }
+// Rows that come back after a filter would start their band of light late: all of them share the page's clock.
+function alignSunrise() {
+  for (const animation of document.getAnimations()) if (animation.animationName === 'sweep' && animation.startTime !== 0) animation.startTime = 0;
+}
 function updateLive() {
   // Patch only the live bits so tooltips, menus and focus survive the 3 s refresh.
   const byIndex = Object.fromEntries(accounts().map((a) => [a.auth_index, a]));
@@ -1537,7 +1568,8 @@ function liveTile() {
   if (!view.available) return `<div class="label">Serving now</div><div class="value">—</div><div class="foot">Proxy log not connected</div>`;
   const busy = Object.entries(view.accounts).filter(([, v]) => v.in_flight).sort((a, b) => b[1].in_flight - a[1].in_flight);
   const total = busy.reduce((n, [, v]) => n + v.in_flight, 0);
-  const names = busy.map(([k, v]) => `${shortName(k)} ${v.in_flight}`).join(' · ');
+  // Names end in a number, so the count needs its own sign. One busy account is already counted by the tile.
+  const names = busy.map(([k, v]) => (busy.length > 1 ? `${shortName(k)} ×${v.in_flight}` : shortName(k))).join(' · ');
   return `<div class="label">Serving now</div>
     <div class="value">${total}${total ? '<span class="dot dot--ok dot--live" style="margin-left:0.2rem"></span>' : ''}<small>request${total === 1 ? '' : 's'}</small></div>
     <div class="foot" ${names ? `data-tip="${esc(names)}"` : ''}>${total ? esc(names) : 'Idle'}</div>`;
@@ -1845,6 +1877,7 @@ function render() {
   pendingCharts.length = 0;
   const page = { overview: overviewPage, usage: usagePage, requests: requestsPage, settings: settingsPage }[state.route]();
   morph($('#main'), page);
+  alignSunrise();
   drawCharts();
   // A tooltip outlives the refresh only while the element it describes is still on the page.
   if (tipFor && !tipFor.isConnected) { tipFor = null; tip.dataset.state = 'closed'; tip.hidden = true; tipWarm = false; }
