@@ -320,12 +320,14 @@ class Gateway(BaseHTTPRequestHandler):
                 extras = {'plan_type': body.get('plan_type') if isinstance(body.get('plan_type'), str) else None}
                 if isinstance(body.get('claude_reset_allowance'), dict):
                     extras['claude_reset_allowance'] = body['claude_reset_allowance']
+                if isinstance(body.get('claude_usage_credits'), dict):
+                    extras['usage_credits'] = body['claude_usage_credits']
                 credits = body.get('rate_limit_reset_credits')
                 if isinstance(credits, dict):
                     extras['reset_credits'] = {k: credits.get(k) for k in ('available_count', 'applicable_available_count')}
                 balance = body.get('credits')
                 if isinstance(balance, dict):
-                    extras['credits'] = {k: balance.get(k) for k in ('has_credits', 'unlimited', 'balance')}
+                    extras['credits'] = {k: balance.get(k) for k in ('has_credits', 'unlimited', 'overage_limit_reached', 'balance')}
                 windows = collector.accounts.get(index, {}).get('windows', [])
                 fable = fable_window(body) if provider == 'claude' else None
                 if fable is not None:

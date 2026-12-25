@@ -33,7 +33,7 @@
   --masthead: 52px; --rail-width: 11.5rem; --gutter: 1.25rem; --radius: 8px; --radius-sm: 5px;
   --shadow: 0 1px 0 rgba(255, 255, 255, 0.03) inset, 0 8px 24px rgba(0, 0, 0, 0.25);
   --pop-shadow: 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 12px 32px rgba(0, 0, 0, 0.45);
-  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1); --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
 }
 @media (prefers-color-scheme: light) {
   :root {
@@ -79,14 +79,18 @@ button, input, select { font: inherit; color: inherit; }
 }
 .brand { display: flex; align-items: center; gap: 0.6rem; font-weight: 700; font-size: 1rem; letter-spacing: -0.01em; }
 .brand-mark { width: 22px; height: 22px; border-radius: 6px; display: grid; place-items: center; background: var(--signal); color: #14100a; font-size: 0.75rem; font-weight: 800; }
-.mast-right { display: flex; align-items: center; gap: 0.5rem; }
+.mast-right { display: flex; align-items: center; gap: 0.5rem; min-width: 0; }
+.mast-right > :not(.pulse) { flex: none; }
+#pulse-text { overflow: hidden; text-overflow: ellipsis; }
 .pulse { display: inline-flex; align-items: center; gap: 0.45rem; font-size: 0.8125rem; color: var(--ink-2); padding: 0 0.4rem; white-space: nowrap; min-width: 0; }
 .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ink-3); flex: none; }
 .dot--ok { background: var(--ok); }
 .dot--warn { background: var(--warn); }
 .dot--alarm { background: var(--alarm); }
-.dot--live { box-shadow: 0 0 0 0 var(--ok-dim); animation: live 2.4s ease-out infinite; }
-@keyframes live { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--ok) 45%, transparent); } 70%, 100% { box-shadow: 0 0 0 6px transparent; } }
+/* The ring is its own layer moving only transform and opacity, so a page left open costs nothing. */
+.dot--live { position: relative; }
+.dot--live::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: var(--ok); opacity: 0; animation: live 2.4s var(--ease-out) infinite; }
+@keyframes live { 0% { opacity: 0.5; transform: scale(1); } 70%, 100% { opacity: 0; transform: scale(2.5); } }
 
 /* -------------------------------------------------------------------- buttons */
 .btn {
@@ -121,9 +125,9 @@ button, input, select { font: inherit; color: inherit; }
 .seg button[aria-pressed="true"] { background: var(--surface); color: var(--ink); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12); }
 .seg .count { font-size: 0.6875rem; color: var(--ink-3); }
 
-.search { position: relative; }
+.search { position: relative; flex: 0 1 15rem; }
 .search input {
-  height: 32px; width: 15rem; padding: 0 2rem 0 2rem; border: 1px solid var(--rule); border-radius: var(--radius-sm);
+  height: 32px; width: 100%; padding: 0 2rem 0 2rem; border: 1px solid var(--rule); border-radius: var(--radius-sm);
   background: var(--surface); font-size: 0.8125rem;
 }
 .search input::placeholder { color: var(--ink-3); }
@@ -137,8 +141,8 @@ button, input, select { font: inherit; color: inherit; }
 .toggle input:checked::after { transform: translateX(12px); }
 
 /* ---------------------------------------------------------------------- shell */
-.shell { display: grid; grid-template-columns: var(--rail-width) minmax(0, 1fr); min-height: calc(100vh - var(--masthead)); }
-.rail { position: sticky; top: var(--masthead); align-self: start; height: calc(100vh - var(--masthead)); padding: 0.75rem 0.6rem; border-right: 1px solid var(--rule); display: flex; flex-direction: column; gap: 0.15rem; }
+.shell { display: grid; grid-template-columns: var(--rail-width) minmax(0, 1fr); min-height: calc(100dvh - var(--masthead)); }
+.rail { position: sticky; top: var(--masthead); align-self: start; height: calc(100dvh - var(--masthead)); overflow-y: auto; padding: 0.75rem 0.6rem; border-right: 1px solid var(--rule); display: flex; flex-direction: column; gap: 0.15rem; }
 .rail a, .rail button.rail-item {
   display: flex; align-items: center; gap: 0.65rem; padding: 0.45rem 0.65rem; border-radius: 6px; color: var(--ink-2);
   font-weight: 600; border: 0; background: transparent; cursor: pointer; text-align: left; width: 100%;
@@ -151,20 +155,39 @@ button, input, select { font: inherit; color: inherit; }
 .rail-foot { margin-top: auto; padding: 0.65rem; border: 1px solid var(--rule); border-radius: var(--radius); font-size: 0.75rem; color: var(--ink-2); display: grid; gap: 0.3rem; }
 .rail-foot div { display: flex; align-items: center; gap: 0.45rem; }
 
-main { padding: 1rem var(--gutter) 3rem; min-width: 0; }
+/* Everything inside a page sizes to the space it really has, not to the window: the rail, a
+   split pane or a zoomed window all change one without the other. */
+main { padding: 1rem var(--gutter) 3rem; min-width: 0; container: page / inline-size; }
 main:focus { outline: none; }
-.page { display: grid; gap: 0.85rem; }
+.page { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.85rem; max-width: 1760px; margin-inline: auto; }
 .page-head { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
 .page-head h1 { margin: 0; font-size: 1.125rem; letter-spacing: -0.01em; margin-right: auto; }
 
 /* ---------------------------------------------------------------------- tiles */
-.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 0.75rem; }
-.tile { background: var(--surface); border: 1px solid var(--rule); border-radius: var(--radius); padding: 0.8rem 0.95rem; box-shadow: var(--shadow); min-width: 0; }
-.tile .value { display: flex; align-items: center; gap: 0.6rem; margin: 0.35rem 0 0.15rem; font-size: 1.625rem; font-weight: 700; letter-spacing: -0.02em; line-height: 1.15; }
+/* Column counts divide the tile count, so no row is left with a gap. */
+.tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.6rem; }
+.tiles--seven > :first-child { grid-column: 1 / -1; }
+.tile { container: tile / inline-size; background: var(--surface); border: 1px solid var(--rule); border-radius: var(--radius); padding: 0.75rem 0.85rem; box-shadow: var(--shadow); min-width: 0; }
+.tile .label { display: flex; flex-wrap: wrap; gap: 0 0.4rem; }
+.tile .label i { font-style: normal; font-weight: 500; letter-spacing: 0; text-transform: none; }
+.tile .value { display: flex; flex-wrap: wrap; align-items: center; gap: 0 0.45rem; margin: 0.35rem 0 0.2rem; font-size: clamp(1.25rem, 15cqi, 1.625rem); font-weight: 700; letter-spacing: -0.02em; line-height: 1.15; white-space: nowrap; }
 .tile .value small { font-size: 0.875rem; font-weight: 600; color: var(--ink-3); letter-spacing: 0; }
-.tile .foot { font-size: 0.8125rem; color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tile .foot { font-size: 0.8125rem; line-height: 1.4; color: var(--ink-3); overflow-wrap: anywhere; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.tile .foot .delta { margin-right: 0.35rem; }
 .tile .spark { margin-left: auto; }
-.delta { font-size: 0.75rem; font-weight: 650; padding: 0 0.35rem; border-radius: 4px; }
+@container tile (max-width: 190px) { .tile .spark { display: none; } }
+@container page (min-width: 600px) {
+  .tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.75rem; }
+  .tiles--seven { grid-template-columns: repeat(12, minmax(0, 1fr)); }
+  .tiles--seven > .tile { grid-column: span 3; }
+  .tiles--seven > :nth-child(-n + 3) { grid-column: span 4; }
+}
+@container page (min-width: 1560px) {
+  .tiles { grid-template-columns: repeat(8, minmax(0, 1fr)); }
+  .tiles--seven { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+  .tiles--seven > .tile:nth-child(n) { grid-column: auto; }
+}
+.delta { font-size: 0.75rem; font-weight: 650; padding: 0 0.35rem; border-radius: 4px; white-space: nowrap; }
 .delta--up { color: var(--signal); background: var(--signal-dim); }
 .delta--down { color: var(--ink-2); background: var(--surface-3); }
 .tone-alarm { color: var(--alarm); }
@@ -176,15 +199,26 @@ main:focus { outline: none; }
 .panel-head { display: flex; align-items: center; gap: 0.6rem; padding: 0.8rem 0.95rem 0.5rem; flex-wrap: wrap; }
 .panel-head .label { margin-right: auto; }
 .panel-body { padding: 0 0.95rem 0.9rem; }
-.grid-2 { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr); gap: 0.85rem; }
-.grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.85rem; }
+.grid-2, .grid-3, .lists { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.85rem; }
+.lists { gap: 1rem 1.75rem; align-items: start; }
+.lists .label { margin-bottom: 0.5rem; }
+@container page (min-width: 600px) { .lists { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@container page (min-width: 900px) {
+  .grid-2 { grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr); }
+  .grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .lists { grid-template-columns: minmax(0, 1fr); }
+}
 .info-dot { display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; color: var(--ink-3); cursor: help; }
 
 /* ------------------------------------------------------------------- accounts */
 .group + .group { border-top: 1px solid var(--rule); }
-.group-head { display: flex; align-items: center; gap: 0.6rem; padding: 0.7rem 0.95rem; flex-wrap: wrap; }
+.accounts { container: accounts / inline-size; }
+.group-head { display: flex; align-items: center; gap: 0.5rem 0.6rem; padding: 0.7rem 0.95rem; flex-wrap: wrap; }
 .group-head h2 { margin: 0; font-size: 0.9375rem; display: flex; align-items: center; gap: 0.5rem; }
-.group-head .sum { display: flex; gap: 1.1rem; font-size: 0.8125rem; color: var(--ink-3); margin-right: auto; margin-left: 0.6rem; flex-wrap: wrap; }
+.group-head h2 span { font-weight: 500; font-size: 0.8125rem; }
+.group-head .btn { margin-left: auto; }
+.group-head .sum { display: flex; flex-wrap: wrap; gap: 0.2rem 1rem; order: 3; flex-basis: 100%; font-size: 0.8125rem; color: var(--ink-3); }
+.group-head .sum > span { white-space: nowrap; }
 .group-head .sum b { color: var(--ink); font-weight: 650; }
 .prov { width: 18px; height: 18px; flex: none; }
 .setting { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 0.2rem 0.75rem; align-items: center; padding: 0.4rem 0 0.2rem; }
@@ -194,15 +228,18 @@ main:focus { outline: none; }
 .setting .fine { grid-column: 2 / -1; margin-top: 0.35rem; }
 .setting + .setting { border-top: 1px solid var(--rule); margin-top: 0.55rem; padding-top: 0.75rem; }
 .setting h3 { display: flex; align-items: center; gap: 0.45rem; flex-wrap: wrap; }
-.setting .actions { display: flex; gap: 0.4rem; flex-wrap: wrap; justify-content: flex-end; }
+.setting .actions { display: flex; min-width: 0; gap: 0.4rem; flex-wrap: wrap; justify-content: flex-end; }
 .setting .note { grid-column: 2 / -1; margin-top: 0.4rem; }
 .logo { width: 14px; height: 14px; flex: none; vertical-align: -2px; margin-right: 0.4rem; }
 
 .acct--live { box-shadow: inset 3px 0 0 var(--ok); }
-.acct--signin { animation: signin 1.6s ease-in-out infinite; }
-@keyframes signin { 0%, 100% { box-shadow: inset 3px 0 0 var(--alarm); } 50% { box-shadow: inset 3px 0 0 var(--alarm); background: var(--alarm-dim); } }
+/* Pulses three times when the login breaks, then stays tinted: the banner keeps the alert up. */
+.acct--signin { position: relative; isolation: isolate; box-shadow: inset 3px 0 0 var(--alarm); }
+.acct--signin::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--alarm-dim); animation: signin 900ms var(--ease-in-out) 3; }
+@keyframes signin { 50% { opacity: 0.25; } }
 .signin-banner { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; padding: 0.6rem 0.8rem; border: 1px solid color-mix(in srgb, var(--alarm) 45%, transparent);
   border-radius: 6px; background: var(--alarm-dim); color: var(--alarm); font-size: 0.8125rem; }
+.signin-banner > span { flex: 1 1 14rem; min-width: 0; }
 .signin-banner .acts { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-left: auto; }
 .masked { font: inherit; color: inherit; border: 0; margin: 0; padding: 0 0.25rem; border-radius: 4px; cursor: pointer; text-align: left;
   background: var(--surface-3); letter-spacing: 0.02em; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
@@ -212,54 +249,119 @@ main:focus { outline: none; }
 @media (hover: hover) and (pointer: fine) { .masked:not([data-shown]):hover { background: var(--rule-2); } }
 .who .email .masked { font-weight: 650; }
 .chip--live { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 35%, transparent); background: var(--ok-dim); }
+.chip--live { overflow: visible; }
 .chip--live .dot { width: 6px; height: 6px; }
+/* One account, three arrangements, chosen by the panel's own width:
+   narrow - identity, one line per limit, then use and actions;
+   medium - identity, use and actions on one line, limits across the full width below;
+   wide   - everything on one line. */
 .acct {
-  display: grid; align-items: center; gap: 1rem; padding: 0.7rem 0.95rem; border-top: 1px solid var(--rule);
-  grid-template-columns: 14px minmax(180px, 1.35fr) minmax(0, 2.6fr) 150px 96px 32px;
+  display: grid; align-items: center; gap: 0.6rem 0.65rem; padding: 0.8rem 0.95rem; border-top: 1px solid var(--rule);
+  grid-template-columns: 10px minmax(0, 1fr) auto; grid-template-areas: "swatch who menu" "windows windows windows" "tail tail tail";
   transition: background-color 120ms ease;
 }
 @media (hover: hover) and (pointer: fine) { .acct:hover { background: var(--hover); } }
-.swatch { width: 10px; height: 10px; border-radius: 3px; }
-.who { min-width: 0; display: grid; gap: 0.15rem; }
-.who .email { font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.who .meta { display: flex; align-items: center; gap: 0.4rem; font-size: 0.75rem; color: var(--ink-3); flex-wrap: wrap; min-height: 20px; }
-.chip { display: inline-flex; align-items: center; gap: 0.3rem; height: 19px; padding: 0 0.4rem; border-radius: 4px; font-size: 0.6875rem; font-weight: 650; border: 1px solid var(--rule-2); color: var(--ink-2); white-space: nowrap; }
+.swatch { width: 10px; height: 10px; border-radius: 3px; flex: none; }
+.acct > .swatch { grid-area: swatch; align-self: start; margin-top: 0.4rem; }
+.acct > .who { grid-area: who; }
+.acct > .windows { grid-area: windows; }
+.acct > .tail { grid-area: tail; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; }
+.acct > [data-actions] { grid-area: menu; align-self: start; margin: -0.25rem -0.4rem -0.25rem 0; }
+.acct--blocked > .swatch { background: transparent !important; border: 2px solid var(--ink-3); }
+.acct--blocked .email { color: var(--ink-2); }
+.who { min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.6rem; }
+.who .email { font-weight: 650; min-width: 0; max-width: 100%; overflow-wrap: anywhere; line-height: 1.35; }
+.who .meta { display: flex; align-items: center; gap: 0.3rem 0.4rem; font-size: 0.75rem; color: var(--ink-3); flex-wrap: wrap; min-width: 0; }
+@container accounts (min-width: 640px) {
+  .group-head .sum { order: 0; flex: 1 1 0; margin-left: 0.6rem; }
+  .group-head .btn { margin-left: 0; }
+  .acct { grid-template-columns: 10px minmax(0, 1fr) auto auto auto; grid-template-areas: "swatch who use acts menu" ". windows windows windows windows"; gap: 0.45rem 0.9rem; padding-block: 0.7rem; }
+  .acct > .swatch { align-self: center; margin-top: 0; }
+  .acct > .tail { display: contents; }
+  .acct .use { grid-area: use; }
+  .acct .acts { grid-area: acts; }
+  .acct > [data-actions] { align-self: center; margin: 0; }
+  .who .email { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+}
+@container accounts (min-width: 1160px) {
+  .acct { grid-template-columns: 10px minmax(210px, 1.1fr) minmax(0, 2.5fr) 142px 100px auto; grid-template-areas: "swatch who windows use acts menu"; gap: 1.1rem; }
+  .who { display: grid; gap: 0.2rem; }
+}
+.chip { display: inline-flex; align-items: center; gap: 0.3rem; min-height: 19px; padding: 0 0.4rem; border-radius: 4px; font-size: 0.6875rem; font-weight: 650; border: 1px solid var(--rule-2); color: var(--ink-2); white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 .chip--signal { color: var(--signal); border-color: color-mix(in srgb, var(--signal) 40%, transparent); background: var(--signal-dim); }
 .chip--ok { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 35%, transparent); background: var(--ok-dim); }
 .chip--warn { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 35%, transparent); background: var(--warn-dim); }
 .chip--alarm { color: var(--alarm); border-color: color-mix(in srgb, var(--alarm) 35%, transparent); background: var(--alarm-dim); }
-button.chip { cursor: pointer; font-size: 0.6875rem; font-weight: 650; }
-button.chip--alarm:hover { border-color: var(--alarm); }
-.windows { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; min-width: 0; }
-.win { min-width: 0; }
-.win-top { display: flex; align-items: baseline; gap: 0.4rem; font-size: 0.75rem; color: var(--ink-3); white-space: nowrap; }
-.win-top b { font-size: 0.9375rem; color: var(--ink); font-weight: 700; }
-.win-top .flag { margin-left: auto; font-weight: 650; }
-.meter { height: 4px; border-radius: 2px; background: var(--surface-3); margin: 0.3rem 0 0.25rem; overflow: hidden; }
-.meter i { display: block; height: 100%; border-radius: 2px; background: var(--ok); transform-origin: left; transition: transform 420ms var(--ease-out); }
+button.chip { cursor: pointer; transition: transform 140ms var(--ease-out), border-color 140ms ease; }
+button.chip:active { transform: scale(0.97); }
+@media (hover: hover) and (pointer: fine) { button.chip--alarm:hover { border-color: var(--alarm); } }
+
+/* A limit: a line of name, meter, amount and reset; stacked into a cell once there is room. */
+.windows { display: grid; grid-template-columns: auto minmax(2rem, 1fr) auto auto; gap: 0.4rem 0.65rem; min-width: 0; }
+.win { display: grid; grid-template-columns: subgrid; grid-column: 1 / -1; align-items: center; min-width: 0; font-size: 0.75rem; color: var(--ink-3); }
+.win-name { white-space: nowrap; }
+.win-val { white-space: nowrap; text-align: right; }
+.win-val b { font-size: 0.875rem; color: var(--ink); font-weight: 700; }
+.win-val b.none { color: var(--ink-3); }
+.win-flag, .win-foot .lead { display: none; }
+.win-flag { white-space: nowrap; font-weight: 650; }
+.win-foot { text-align: right; font-size: 0.6875rem; line-height: 1.3; }
+.meter { height: 4px; border-radius: 2px; background: var(--surface-3); overflow: hidden; }
+.meter--none { visibility: hidden; }
+.meter i { display: block; height: 100%; border-radius: 2px; background: var(--ok); transform-origin: left; transition: transform 240ms var(--ease-out); }
 .meter i.warn { background: var(--warn); }
 .meter i.alarm { background: var(--alarm); }
-.win-foot { font-size: 0.6875rem; color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.win--empty { color: var(--ink-3); font-size: 0.75rem; }
-.use { display: grid; gap: 0.1rem; justify-items: start; }
+@container accounts (min-width: 640px) {
+  .windows { grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); gap: 1rem; }
+  .win { container: win / inline-size; grid-column: auto; grid-template: "name val flag" "meter meter meter" "foot foot foot" / auto auto minmax(0, 1fr); gap: 0.3rem 0.4rem; align-items: baseline; }
+  .win-name { grid-area: name; }
+  .win-val { grid-area: val; }
+  .win-val b { font-size: 0.9375rem; }
+  .win-flag { grid-area: flag; display: block; justify-self: end; }
+  .win .meter { grid-area: meter; }
+  .win-foot { grid-area: foot; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .win-foot .lead { display: inline; }
+}
+@container win (max-width: 200px) { .win-val span { display: none; } }
+@container win (max-width: 160px) { .win-foot .extra { display: none !important; } }
+@container win (max-width: 150px) { .win--credits .win-flag { display: none; } }
+@container win (max-width: 125px) { .win-flag { display: none; } .win-foot .lead { display: none; } }
+
+.use { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.5rem; white-space: nowrap; }
 .use .big { display: flex; align-items: center; gap: 0.45rem; font-weight: 700; }
-.use .sub { font-size: 0.6875rem; color: var(--ink-3); white-space: nowrap; }
+.use .spark { display: none; }
+.use .sub { font-size: 0.75rem; color: var(--ink-3); }
 .use .sub b { color: var(--signal); font-weight: 650; }
-.facts-col { display: grid; gap: 0.35rem; justify-items: end; }
-.facts { display: flex; gap: 0.7rem; font-size: 0.8125rem; color: var(--ink-2); }
+.acts { display: flex; align-items: center; gap: 0.75rem; margin-left: auto; }
+.facts { display: flex; gap: 0.6rem; font-size: 0.8125rem; color: var(--ink-2); }
 .facts span { display: inline-flex; align-items: center; gap: 0.25rem; cursor: default; }
+@container accounts (max-width: 860px) { .use .week { display: none; } }
+@container accounts (min-width: 1160px) {
+  .use { display: grid; gap: 0.1rem; }
+  .use .spark { display: block; }
+  .use .sub { font-size: 0.6875rem; overflow: hidden; text-overflow: ellipsis; }
+  .acts { display: grid; gap: 0.35rem; justify-items: end; }
+  .acts .prio { order: -1; }
+}
 .prio {
-  display: inline-flex; align-items: center; gap: 0.3rem; height: 24px; padding: 0 0.5rem; border-radius: 5px;
-  border: 1px solid var(--rule-2); background: transparent; color: var(--ink-3); font-size: 0.75rem; font-weight: 650; cursor: pointer;
+  display: inline-flex; align-items: center; gap: 0.3rem; height: 26px; padding: 0 0.5rem; border-radius: 5px;
+  border: 1px solid var(--rule-2); background: transparent; color: var(--ink-3); font-size: 0.75rem; font-weight: 650; cursor: pointer; white-space: nowrap;
   transition: transform 140ms var(--ease-out), color 140ms ease, background-color 140ms ease, border-color 140ms ease;
 }
-.prio:active:not(:disabled) { transform: scale(0.96); }
+.prio:active:not(:disabled) { transform: scale(0.97); }
+.prio:disabled { opacity: 0.55; cursor: default; }
 .prio[aria-pressed="true"] { color: var(--signal); border-color: color-mix(in srgb, var(--signal) 45%, transparent); background: var(--signal-dim); }
 .prio[aria-pressed="true"] svg { fill: currentColor; }
+.prio--unblock { color: var(--ink); }
 @media (hover: hover) and (pointer: fine) { .prio:hover:not(:disabled) { color: var(--ink); border-color: var(--ink-3); } }
 .facts .ticket { border: 0; background: transparent; padding: 0 0.2rem; margin: 0 -0.2rem; border-radius: 4px; cursor: pointer; font: inherit; color: inherit; display: inline-flex; align-items: center; gap: 0.25rem; transition: transform 140ms var(--ease-out), background-color 140ms ease; }
-.facts .ticket:active { transform: scale(0.95); }
+.facts .ticket:active { transform: scale(0.96); }
 @media (hover: hover) and (pointer: fine) { .facts .ticket:hover { background: var(--signal-dim); color: var(--signal); } }
+@media (pointer: coarse) {
+  .prio { height: 36px; padding: 0 0.7rem; }
+  .facts .ticket { min-height: 36px; min-width: 36px; justify-content: center; }
+  .menu button { min-height: 44px; }
+}
 /* Hold to confirm: slow and deliberate while pressing, snappy on release. */
 .hold { position: relative; overflow: hidden; isolation: isolate; }
 .hold .fill { position: absolute; inset: 0; z-index: -1; background: color-mix(in srgb, #000 22%, var(--signal)); clip-path: inset(0 100% 0 0); transition: clip-path 200ms var(--ease-out); }
@@ -275,7 +377,7 @@ button.chip--alarm:hover { border-color: var(--alarm); }
 .chart .axis { font: 500 10px var(--font-mono); fill: var(--ink-3); }
 .chart .grid line { stroke: var(--rule); stroke-width: 1; }
 .chart .hit { fill: transparent; cursor: crosshair; }
-.chart .hit:hover + g rect, .chart g.bar:hover rect { opacity: 0.86; }
+@media (hover: hover) and (pointer: fine) { .chart g.bar:hover rect { opacity: 0.86; } }
 .chart .cross { stroke: var(--ink-3); stroke-width: 1; stroke-dasharray: 2 3; pointer-events: none; }
 .legend { display: flex; flex-wrap: wrap; gap: 0.35rem 0.9rem; font-size: 0.75rem; color: var(--ink-2); margin-top: 0.5rem; }
 .legend span { display: inline-flex; align-items: center; gap: 0.35rem; white-space: nowrap; }
@@ -288,7 +390,7 @@ button.chip--alarm:hover { border-color: var(--alarm); }
 .rank .name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rank .num { text-align: right; font-weight: 650; }
 .rank .bar { grid-column: 1 / -1; height: 4px; border-radius: 2px; background: var(--surface-3); overflow: hidden; }
-.rank .bar i { display: block; height: 100%; background: var(--info); border-radius: 2px; transform-origin: left; transition: transform 420ms var(--ease-out); }
+.rank .bar i { display: block; height: 100%; background: var(--info); border-radius: 2px; transform-origin: left; transition: transform 240ms var(--ease-out); }
 /* Two figures per row: the ranked one first, the other muted. */
 .rank--two li { grid-template-columns: minmax(0, 1fr) auto 56px; }
 .rank--two .alt { text-align: right; color: var(--ink-3); font-size: 0.75rem; }
@@ -312,7 +414,7 @@ button.chip--alarm:hover { border-color: var(--alarm); }
 .card-top .end { margin-left: auto; display: flex; align-items: center; gap: 0.5rem; flex: none; }
 .card-sub { display: flex; flex-wrap: wrap; gap: 0.15rem 0.9rem; font-size: 0.75rem; color: var(--ink-3); }
 .card-sub b { color: var(--ink-2); font-weight: 650; }
-.card-model { font-family: var(--font-mono); font-size: 0.75rem; color: var(--ink-2); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.card-model { font-family: var(--font-mono); font-size: 0.75rem; color: var(--ink-2); min-width: 0; overflow-wrap: anywhere; }
 
 /* ------------------------------------------------------------ phone tab bar */
 .tabbar { display: none; }
@@ -324,32 +426,37 @@ table.data th:first-child, table.data td:first-child { text-align: left; }
 table.data td.left, table.data th.left { text-align: left; }
 table.data tr:last-child td { border-bottom: 0; }
 @media (hover: hover) and (pointer: fine) { table.data tbody tr:hover td { background: var(--hover); } }
-table.data .who-cell { display: flex; align-items: center; gap: 0.5rem; max-width: 260px; }
+table.data .who-cell { display: flex; align-items: center; gap: 0.5rem; max-width: clamp(200px, 26cqi, 460px); }
 table.data .who-cell span { overflow: hidden; text-overflow: ellipsis; }
 .share { display: inline-block; width: 64px; height: 4px; border-radius: 2px; background: var(--surface-3); vertical-align: middle; margin-right: 0.45rem; overflow: hidden; }
 .share i { display: block; height: 100%; border-radius: 2px; }
 .scroll-x { overflow-x: auto; }
+/* The account stays in view while its figures scroll. */
+table.data--pin th:first-child, table.data--pin td:first-child { position: sticky; left: 0; z-index: 1; background: var(--surface); }
 
-.filters { display: flex; gap: 0.6rem; align-items: center; flex-wrap: wrap; }
-select.sel { height: 32px; padding: 0 1.8rem 0 0.6rem; border: 1px solid var(--rule); border-radius: var(--radius-sm); background: var(--surface); font-size: 0.8125rem; appearance: none;
+.filters { display: flex; gap: 0.6rem; align-items: center; flex-wrap: wrap; min-width: 0; }
+select.sel { min-width: 0; max-width: 100%; text-overflow: ellipsis; height: 32px; padding: 0 1.8rem 0 0.6rem; border: 1px solid var(--rule); border-radius: var(--radius-sm); background: var(--surface); font-size: 0.8125rem; appearance: none;
   background-image: linear-gradient(45deg, transparent 50%, var(--ink-3) 50%), linear-gradient(135deg, var(--ink-3) 50%, transparent 50%);
   background-position: calc(100% - 13px) 14px, calc(100% - 9px) 14px; background-size: 4px 4px; background-repeat: no-repeat; }
 .status-pill { display: inline-flex; align-items: center; gap: 0.35rem; }
 
 /* ---------------------------------------------------------- popover, tooltip */
 .menu {
-  position: fixed; z-index: 50; min-width: 190px; padding: 0.3rem; border: 1px solid var(--rule-2); border-radius: var(--radius);
+  position: fixed; z-index: 50; min-width: 190px; max-height: calc(100dvh - 16px); overflow-y: auto; padding: 0.3rem; border: 1px solid var(--rule-2); border-radius: var(--radius);
   background: var(--surface); box-shadow: var(--pop-shadow); transform-origin: top right;
   transition: opacity 150ms var(--ease-out), transform 150ms var(--ease-out);
 }
-.menu[data-state="closed"] { opacity: 0; transform: scale(0.96); pointer-events: none; }
+.menu[data-state="closed"] { opacity: 0; transform: scale(0.96); pointer-events: none; transition-duration: 100ms; }
+.menu[data-instant] { transition-duration: 0ms; }
 .menu button { display: flex; align-items: center; gap: 0.55rem; width: 100%; padding: 0.45rem 0.6rem; border: 0; border-radius: 5px; background: transparent; cursor: pointer; text-align: left; font-size: 0.8125rem; }
-.menu button:focus-visible, .menu button:hover { background: var(--hover); outline: none; }
+.menu button:focus-visible { background: var(--hover); outline: none; }
+.menu button:disabled { opacity: 0.45; cursor: default; }
+@media (hover: hover) and (pointer: fine) { .menu button:hover:not(:disabled) { background: var(--hover); } }
 .menu button.danger { color: var(--alarm); }
 .menu hr { border: 0; border-top: 1px solid var(--rule); margin: 0.25rem 0; }
 
 .tip {
-  position: fixed; z-index: 60; max-width: 300px; padding: 0.5rem 0.65rem; border-radius: 6px; pointer-events: none;
+  position: fixed; z-index: 60; max-width: min(300px, calc(100vw - 16px)); padding: 0.5rem 0.65rem; border-radius: 6px; pointer-events: none;
   background: var(--ink); color: var(--bg); font-size: 0.75rem; line-height: 1.45; box-shadow: var(--pop-shadow);
   transition: opacity 125ms var(--ease-out), transform 125ms var(--ease-out); transform-origin: var(--tip-origin, bottom center);
 }
@@ -369,11 +476,11 @@ dialog {
 }
 dialog::backdrop { background: rgba(5, 8, 12, 0.45); transition: opacity 200ms ease; opacity: 1; }
 @starting-style { dialog[open] { opacity: 0; transform: scale(0.96); } dialog[open]::backdrop { opacity: 0; } }
-dialog:not([open]) { opacity: 0; transform: scale(0.98); }
+dialog:not([open]) { opacity: 0; transform: scale(0.98); transition-duration: 140ms; }
 .dlg-head { display: flex; align-items: center; gap: 0.6rem; padding: 1rem 1.1rem 0.4rem; }
 .dlg-head h2 { margin: 0; font-size: 1rem; margin-right: auto; }
-.dlg-body { padding: 0.4rem 1.1rem 0.4rem; display: grid; gap: 0.8rem; font-size: 0.875rem; color: var(--ink-2); }
-.dlg-foot { display: flex; justify-content: flex-end; gap: 0.5rem; padding: 0.9rem 1.1rem 1.1rem; }
+.dlg-body { overflow-wrap: anywhere; padding: 0.4rem 1.1rem 0.4rem; display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.8rem; font-size: 0.875rem; color: var(--ink-2); }
+.dlg-foot { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.5rem; padding: 0.9rem 1.1rem 1.1rem; }
 .steps { margin: 0; padding: 0; list-style: none; display: grid; gap: 0.8rem; counter-reset: step; }
 .steps li { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 0.65rem; counter-increment: step; }
 .steps li::before { content: counter(step); display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--surface-3); color: var(--ink-2); font-size: 0.75rem; font-weight: 700; }
@@ -397,31 +504,33 @@ dialog:not([open]) { opacity: 0; transform: scale(0.98); }
 .toast .dot { flex: none; }
 
 /* -------------------------------------------------------------------- loading */
-.skel { border-radius: 4px; background: linear-gradient(90deg, var(--surface-2), var(--surface-3), var(--surface-2)); background-size: 200% 100%; animation: shimmer 1.2s linear infinite; }
-@keyframes shimmer { to { background-position: -200% 0; } }
+.skel { border-radius: 4px; background: var(--surface-3); animation: loading 900ms var(--ease-in-out) infinite alternate; }
+@keyframes loading { from { opacity: 0.45; } }
 
-@media (max-width: 1100px) {
-  .grid-2, .grid-3 { grid-template-columns: minmax(0, 1fr); }
-  .acct { grid-template-columns: 14px minmax(160px, 1fr) minmax(0, 2fr) 96px 32px; }
-  .acct .use { display: none; }
+/* Mid-size or short windows: the rail keeps its labels but gives its width to the page. */
+@media (min-width: 761px) and (max-width: 1240px), (min-width: 761px) and (max-height: 560px) {
+  :root { --rail-width: 4.9rem; }
+  .masthead { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .rail { padding: 0.5rem 0.4rem; }
+  .rail a { flex-direction: column; gap: 0.2rem; padding: 0.5rem 0.1rem; font-size: 0.6875rem; line-height: 1.3; }
+  .rail a .icon { width: 18px; height: 18px; }
+  .rail .rail-label, .rail button.rail-item, .rail .rail-foot { display: none; }
 }
 /* Phones: sections move to a bottom tab bar, wide tables become stacked rows (rendered as
    such by the script), inputs stay at 16px so iOS never zooms, and fixed chrome respects
    the notch and home indicator. */
 @media (max-width: 760px) {
-  .setting .actions { grid-column: 2 / -1; justify-content: flex-start; margin-top: 0.35rem; }
   :root { --gutter: 0.75rem; --tabbar: 58px; }
   body { font-size: 15px; }
   .shell { grid-template-columns: minmax(0, 1fr); min-height: 0; }
   .rail { display: none; }
-  .masthead { grid-template-columns: auto minmax(0, 1fr) auto; gap: 0.5rem; padding: 0 max(0.75rem, env(safe-area-inset-right)) 0 max(0.75rem, env(safe-area-inset-left)); }
+  .masthead { grid-template-columns: auto minmax(0, 1fr) minmax(0, auto); gap: 0.5rem; padding: 0 max(0.75rem, env(safe-area-inset-right)) 0 max(0.75rem, env(safe-area-inset-left)); }
   .brand { font-size: 0.9375rem; }
   .mast-right { gap: 0.15rem; }
   .toggle span { display: none; }
   .btn--icon { width: 40px; height: 40px; }
   main { padding: 0.75rem max(var(--gutter), env(safe-area-inset-right)) calc(var(--tabbar) + env(safe-area-inset-bottom) + 1.5rem) max(var(--gutter), env(safe-area-inset-left)); }
-  .page { gap: 0.7rem; }
-  .page-head h1 { font-size: 1.0625rem; }
+  .page, .grid-2, .grid-3 { gap: 0.7rem; }
 
   .tabbar {
     display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); position: fixed; z-index: 30; left: 0; right: 0; bottom: 0;
@@ -429,20 +538,10 @@ dialog:not([open]) { opacity: 0; transform: scale(0.98); }
     border-top: 1px solid var(--rule); background: color-mix(in srgb, var(--bg) 90%, transparent); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
   }
   .tabbar a { display: grid; place-items: center; align-content: center; gap: 0.2rem; color: var(--ink-3); font-size: 0.6875rem; font-weight: 650; letter-spacing: 0.01em; transition: color 140ms ease, transform 140ms var(--ease-out); }
-  .tabbar a:active { transform: scale(0.94); }
+  .tabbar a:active { transform: scale(0.96); }
   .tabbar a .icon { width: 20px; height: 20px; }
   .tabbar a[aria-current="page"] { color: var(--signal); }
 
-  .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.55rem; }
-  .tiles > :last-child:nth-child(odd) { grid-column: 1 / -1; }
-  .tile { padding: 0.7rem 0.8rem; }
-  .tile .value { font-size: 1.375rem; gap: 0.4rem; flex-wrap: wrap; }
-  .tile .spark { display: none; }
-  .panel-head { padding: 0.75rem 0.85rem 0.45rem; }
-  .panel-body { padding: 0 0.85rem 0.85rem; }
-  .cards { margin: 0 -0.85rem; }
-  .cards > li { padding: 0.7rem 0.85rem; }
-  .cards .status-pill { font-size: 0.75rem; }
   .seg button { height: 32px; padding: 0 0.7rem; }
   .search { flex: 1 1 100%; }
   .search input, select.sel { width: 100%; height: 40px; font-size: 16px; }
@@ -451,35 +550,27 @@ dialog:not([open]) { opacity: 0; transform: scale(0.98); }
   .filters { width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .filters .toggle { grid-column: 1 / -1; }
   .filters .toggle span { display: inline; }
-  .group-head { padding: 0.65rem 0.85rem; }
-  .group-head .sum { margin: 0; flex-basis: 100%; order: 3; gap: 0.3rem 0.9rem; }
-
-  /* Account card: identity, then the three windows, then today's use and actions. */
-  .acct {
-    grid-template-columns: 10px minmax(0, 1fr) auto; grid-template-areas: "sw who menu" ". win win" ". use facts";
-    gap: 0.55rem 0.65rem; padding: 0.75rem 0.85rem;
-  }
-  .acct .swatch { grid-area: sw; align-self: start; margin-top: 0.4rem; }
-  .acct .who { grid-area: who; }
-  .acct [data-actions] { grid-area: menu; align-self: start; margin: -0.35rem -0.45rem 0 0; }
-  .acct .windows { grid-area: win; gap: 0.7rem; }
-  .acct .use { grid-area: use; display: grid; align-self: center; }
-  .acct .use .spark { display: none; }
-  .acct .facts-col { grid-area: facts; display: flex; align-items: center; gap: 0.7rem; }
-  .win-top .flag, .win-top b + span { display: none; }
-  .prio { height: 32px; }
-
-  .grid-2, .grid-3 { gap: 0.7rem; }
   dialog { width: calc(100vw - 1.5rem); }
   .toasts { left: 0.75rem; right: 0.75rem; bottom: calc(var(--tabbar) + env(safe-area-inset-bottom) + 0.6rem); justify-items: stretch; }
   .toast { max-width: none; }
-  .tip { max-width: calc(100vw - 16px); }
 }
+/* A problem in words outranks the name of the app. */
+@media (max-width: 480px) { .masthead:has(#pulse-text:not([hidden])) .brand-name { display: none; } }
+@media (max-width: 319px) { .brand-name { display: none; } }
+@container page (max-width: 480px) {
+  .seg { display: flex; flex: 1 1 100%; }
+  .seg button { flex: 1 1 auto; justify-content: center; padding: 0 0.35rem; }
+}
+@container page (max-width: 300px) { .seg .prov + .seg-name { display: none; } }
+@container page (max-width: 480px) { .setting .actions { grid-column: 2 / -1; justify-content: flex-start; margin-top: 0.35rem; } }
+/* Fewer and gentler, not none: things still fade and change colour, nothing moves or scales. */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; }
   .menu, .tip, dialog, .toast { transition-property: opacity !important; transform: none !important; }
-  .meter i, .rank .bar i { transition: none; }
-  .hold[data-holding] .fill { transition-duration: 0ms; }
+  :is(.btn, .seg button, .prio, .ticket, .masked, .chip, .tabbar a):active { transform: none !important; }
+  .meter i, .rank .bar i, .toggle input::after { transition: none; }
+  .hold .fill { clip-path: none; opacity: 0; transition: opacity 200ms ease; }
+  .hold[data-holding] .fill { opacity: 1; transition: opacity 1200ms linear; }
 }
 </style>
 </head>
@@ -512,7 +603,7 @@ dialog:not([open]) { opacity: 0; transform: scale(0.98); }
 </svg>
 
 <header class="masthead">
-  <a class="brand" href="#/"><span class="brand-mark">S</span>Subscriptions</a>
+  <a class="brand" href="#/"><span class="brand-mark">S</span><span class="brand-name">Subscriptions</span></a>
   <div></div>
   <div class="mast-right">
     <span class="pulse" id="pulse" data-tip=""><span class="dot" id="pulse-dot"></span><span id="pulse-text">Connecting</span></span>
@@ -554,6 +645,7 @@ dialog:not([open]) { opacity: 0; transform: scale(0.98); }
   <div class="dlg-body">
     <p style="margin:0"><b id="block-who"></b></p>
     <p style="margin:0" id="block-description">Current requests can finish. New requests, including those from existing sessions, will use another eligible account. If none is available, the request will fail.</p>
+    <p style="margin:0">Its limits, credits and usage history stay on this page and keep updating.</p>
   </div>
   <div class="dlg-foot">
     <button class="btn" data-close autofocus>Cancel</button>
@@ -666,6 +758,10 @@ const PRIORITY_REASONS = {
   model_context_missing: 'The model context is unavailable.',
   authentication_or_availability_unknown: 'Sign-in or availability is unknown.', quota_shape_unknown: 'Quota details are unknown.',
 };
+// "Blocked" is only ever the owner's own switch; a limit that ran out says so.
+const QUOTA_USED_UP = {
+  weekly_exhausted: 'Weekly used up', five_hour_exhausted: '5h used up', quota_exhausted: 'Quota used up', known_cooldown: 'Cooling down',
+};
 const PREFERENCE_ERRORS = {
   preference_changed: 'Accounts changed since this page loaded. Refreshed — try again.',
   unmanaged_priority: 'A priority was set outside this console. Clear it in the proxy first.',
@@ -706,11 +802,14 @@ function clientLogo(client) {
 function compact(n) {
   if (n == null || !Number.isFinite(n)) return '—';
   const a = Math.abs(n);
+  if (a >= 1e12) return (n / 1e12).toFixed(a >= 1e13 ? 0 : 1).replace(/\.0$/, '') + 'T';
   if (a >= 1e9) return (n / 1e9).toFixed(a >= 1e10 ? 0 : 1).replace(/\.0$/, '') + 'B';
   if (a >= 1e6) return (n / 1e6).toFixed(a >= 1e7 ? 0 : 1).replace(/\.0$/, '') + 'M';
   if (a >= 1e3) return (n / 1e3).toFixed(a >= 1e4 ? 0 : 1).replace(/\.0$/, '') + 'K';
   return String(Math.round(n));
 }
+const count = (n, noun) => `${full(n)} ${noun}${n === 1 ? '' : 's'}`;
+const tileMoney = (v) => (v >= 1e6 ? moneyShort(v) : money(v));
 const full = (n) => (n == null ? '—' : Number(n).toLocaleString());
 const pct = (n, digits = 0) => (n == null || !Number.isFinite(n) ? '—' : n.toFixed(digits) + '%');
 function duration(ms) {
@@ -751,6 +850,14 @@ function moneyShort(v) {
   if (a >= 1) return '$' + v.toFixed(1).replace(/\.0$/, '');
   return money(v);
 }
+function amount(v, currency) {
+  // Provider money keeps its own currency and decimals: "$12.40", "$20,000", "¥1.3M".
+  const options = { style: 'currency', currency: currency || 'USD' };
+  if (Math.abs(v) >= 1e5) Object.assign(options, { notation: 'compact', maximumFractionDigits: 1 });
+  else if (Number.isInteger(v)) options.maximumFractionDigits = 0;
+  return new Intl.NumberFormat('en-US', options).format(v);
+}
+const amountShort = (v, currency) => (Math.abs(v) < 1e4 ? amount(v, currency) : new Intl.NumberFormat('en-US', { style: 'currency', currency: currency || 'USD', notation: 'compact', maximumFractionDigits: 1 }).format(v));
 const COST_NOTE = 'API estimate: what these tokens would cost at public pay-as-you-go list prices. The accounts are subscriptions, so this is not a bill.';
 function pricingNote(u) {
   const p = u?.pricing;
@@ -763,7 +870,9 @@ function unpricedMark(t, models) {
   const share = t.unpriced_tokens / Math.max(1, t.total) * 100;
   return `<span class="star" ${tipAttr(`Excludes ${compact(t.unpriced_tokens)} tokens (${pct(share, share < 1 ? 1 : 0)}) from models without a list price${models?.length ? ': ' + esc(models.join(', ')) : ''}.`)}>*</span>`;
 }
-const narrow = () => window.matchMedia('(max-width: 760px)').matches;
+// Width a page really gets, after the rail and gutters; the same measure the CSS container queries use.
+const pageWidth = () => { const main = $('#main'), pad = getComputedStyle(main); return main.clientWidth - parseFloat(pad.paddingLeft) - parseFloat(pad.paddingRight); };
+const narrow = () => pageWidth() < 760;
 
 async function api(path, { method = 'GET', body } = {}) {
   const res = await fetch(API + path, {
@@ -840,6 +949,9 @@ function shortName(index) {
   return twin ? `${local} · ${provName(all[index]?.provider)}` : local;
 }
 
+// A tile has room for the mailbox name; the row below carries the whole address.
+const tileName = (index, spot) => (state.privacy ? emailHTML(index, nameOf(index), spot) : esc(shortName(index)));
+
 function accounts() {
   const files = state.credentials?.files || [];
   const quota = Object.fromEntries((state.quota?.accounts || []).map((q) => [q.auth_index, q]));
@@ -864,6 +976,65 @@ function modelLabel(w) {
   return m ? m.charAt(0).toUpperCase() + m.slice(1) : 'Model';
 }
 
+/* ----------------------------------------------------------------- credits */
+// Usage paid for outside the subscription. null: the provider has not reported it yet.
+// `left` is what can still be spent, in `currency`, or in Codex credits when there is none.
+function creditsOf(a) {
+  if (a.provider === 'codex') return codexCredits(a.q?.extras?.credits);
+  return claudeCredits(a.q?.extras?.usage_credits);
+}
+const CREDITS_NOTE = 'Paid usage on top of the subscription, as the provider reports it.';
+const CREDITS_OFF = { on: false, left: null, text: 'Off', unit: '', foot: '', share: null, flag: '', tip: CREDITS_NOTE };
+function claudeCredits(c) {
+  if (!c) return null;
+  if (!c.enabled && !c.balance && !c.used) return CREDITS_OFF;
+  const used = c.used || 0, limitLeft = c.limit == null ? null : Math.max(0, c.limit - used);
+  let flag = c.enabled ? '' : 'Off';
+  if (c.limit_reached) flag = 'Limit hit';
+  const view = { on: true, currency: c.currency || 'USD', flag, share: null, foot: `${esc(amountShort(used, c.currency))} spent`, tip: `${amount(used, c.currency)} spent. No monthly limit.` };
+  if (c.limit != null) Object.assign(view, { share: c.limit ? limitLeft / c.limit : 0, foot: `<span class="lead">${esc(amountShort(used, c.currency))} spent </span>of ${esc(amountShort(c.limit, c.currency))}`,
+    tip: `${amount(used, c.currency)} spent of a ${amount(c.limit, c.currency)} monthly limit.` });
+  // A prepaid balance is the money itself; a monthly limit only caps it.
+  if (c.balance != null) return { ...view, left: c.balance, text: amount(c.balance, c.currency), unit: 'left' };
+  if (limitLeft != null) return { ...view, left: limitLeft, text: amount(limitLeft, c.currency), unit: 'left' };
+  return { ...view, left: null, text: amount(used, c.currency), unit: 'spent', foot: 'No <span class="lead">monthly </span>limit' };
+}
+function codexCredits(c) {
+  if (!c) return null;
+  if (c.unlimited) return { ...CREDITS_OFF, on: true, text: 'Unlimited' };
+  const balance = Number(c.balance);
+  if (!(balance > 0)) return { ...CREDITS_OFF, left: 0, text: '0' };
+  return { on: true, left: balance, text: creditCount(balance), unit: 'left', foot: '', share: null, flag: c.overage_limit_reached ? 'Limit hit' : '', tip: CREDITS_NOTE };
+}
+const creditCount = (v) => (v >= 1e5 ? compact(v) : v.toLocaleString('en-US', { maximumFractionDigits: 1 }));
+function creditTotal(list) {
+  // Dollars, yen and Codex credits are never added together: one sum for each.
+  const known = list.map((a) => ({ a, c: creditsOf(a) })).filter((x) => x.c);
+  const on = known.filter((x) => x.c.on), sums = {};
+  for (const { a, c } of on) {
+    const unit = a.provider === 'codex' ? 'codex' : c.currency;
+    if (c.left != null) sums[unit] = (sums[unit] || 0) + c.left;
+  }
+  const parts = Object.entries(sums).map(([unit, v]) => (unit === 'codex' ? `${creditCount(v)} Codex` : amount(v, unit)));
+  return { known, on, parts };
+}
+function creditTile(list) {
+  const { known, on, parts } = creditTotal(list);
+  const colors = slots();
+  const rows = list.map((a) => {
+    const c = creditsOf(a);
+    const text = c ? `${c.text} ${c.unit}`.trim() : 'not reported';
+    return `<div class="row"><i style="background:${colors[a.auth_index]}"></i><span>${esc(nameOf(a.auth_index))}</span><span>${esc(text)}</span></div>`;
+  }).join('');
+  const tipText = `<b>Paid usage on top of the subscriptions</b><br>Claude usage credits and Codex credits, as each provider reports them.${rows ? '<hr>' + rows : ''}`;
+  let value = state.quota ? '—' : skel(56), foot = state.quota ? 'Not reported yet' : '&nbsp;';
+  // "Off" speaks only for the accounts that answered.
+  if (known.length) { value = 'Off'; foot = known.length === list.length ? 'No account has credits' : `${known.length} of ${count(list.length, 'account')} reported`; }
+  if (on.length) { value = 'On'; foot = `${on.length} of ${count(list.length, 'account')}`; }
+  if (parts.length) { value = `${esc(parts[0])}<small>left</small>`; foot = [...parts.slice(1), foot].map(esc).join(' · '); }
+  return `<div class="tile" ${tipAttr(tipText)}><div class="label">Credits</div><div class="value">${value}</div><div class="foot">${foot}</div></div>`;
+}
+
 /* ---------------------------------------------------------------- tooltips */
 const tip = $('#tip');
 let tipTimer = null, tipHideTimer = null, tipWarm = false, tipFor = null;
@@ -876,7 +1047,7 @@ function showTip(target) {
   if (tipWarm) tip.dataset.instant = ''; else delete tip.dataset.instant;
   const r = target.getBoundingClientRect(), t = tip.getBoundingClientRect();
   let top = r.top - t.height - 8, origin = 'bottom center';
-  if (top < 60) { top = r.bottom + 8; origin = 'top center'; }
+  if (top < 60) { top = Math.max(8, Math.min(window.innerHeight - t.height - 8, r.bottom + 8)); origin = 'top center'; }
   const left = Math.max(8, Math.min(window.innerWidth - t.width - 8, r.left + r.width / 2 - t.width / 2));
   tip.style.top = top + 'px'; tip.style.left = left + 'px'; tip.style.setProperty('--tip-origin', origin);
   requestAnimationFrame(() => { tip.dataset.state = 'open'; });
@@ -909,7 +1080,7 @@ document.addEventListener('pointerout', (e) => {
 document.addEventListener('focusin', (e) => {
   // Keyboard focus only; a tapped button must not pop its tooltip.
   const t = e.target.closest('[data-tip],[data-tip-html]');
-  if (t && (t.dataset.tip || t.dataset.tipHtml) && e.target.matches(':focus-visible')) showTip(t);
+  if (t && (t.dataset.tip || t.dataset.tipHtml) && e.target.matches(':focus-visible')) { tipWarm = true; showTip(t); }
 });
 document.addEventListener('focusout', hideTip);
 // A press starts an action (menu, dialog, hold); the tooltip has done its job.
@@ -935,7 +1106,7 @@ function openMenu(trigger, items) {
   menu.hidden = false;
   const r = trigger.getBoundingClientRect(), m = menu.getBoundingClientRect();
   const below = r.bottom + 6 + m.height < window.innerHeight;
-  menu.style.top = (below ? r.bottom + 6 : r.top - m.height - 6) + 'px';
+  menu.style.top = Math.max(8, below ? r.bottom + 6 : r.top - m.height - 6) + 'px';
   menu.style.left = Math.max(8, r.right - m.width) + 'px';
   menu.style.transformOrigin = below ? 'top right' : 'bottom right';
   menu.onclick = (e) => { const b = e.target.closest('button[data-i]'); if (!b) return; const it = items[+b.dataset.i]; closeMenu(); it.run(); };
@@ -1058,7 +1229,9 @@ function drawLines({ series, start, end, height = 220, colors, W }) {
     const first = Math.min(...series.flatMap((s) => s.points.map((p) => p[0])), Date.now() / 1000);
     return `<div class="chart-empty" style="height:${height}px">Quota history started ${esc(stamp(first * 1000))}.<br>One sample per provider check, about every 10 minutes.</div>`;
   }
-  const padL = 40, padR = 112, padT = 8, padB = 22, H = height, ih = H - padT - padB, iw = W - padL - padR;
+  // The labels at the line ends take a fifth of a wide chart and half of a narrow one; the legend covers for them.
+  const labelled = W >= 560;
+  const padL = 40, padR = labelled ? 112 : 10, padT = 8, padB = 22, H = height, ih = H - padT - padB, iw = W - padL - padR;
   const x = (t) => padL + ((t - start) / (end - start)) * iw;
   const y = (v) => padT + ih - (v / 100) * ih;
   let svg = `<g class="grid">${[0, 25, 50, 75, 100].map((v) => `<line x1="${padL}" x2="${W - padR}" y1="${y(v)}" y2="${y(v)}"/>`).join('')}</g>`;
@@ -1081,7 +1254,7 @@ function drawLines({ series, start, end, height = 220, colors, W }) {
   // Direct labels at line ends, nudged apart so they never collide.
   labelsAt.sort((a, b) => a.y - b.y);
   for (let i = 1; i < labelsAt.length; i++) if (labelsAt[i].y - labelsAt[i - 1].y < 12) labelsAt[i].y = labelsAt[i - 1].y + 12;
-  svg += labelsAt.map((l) => `<text class="axis" style="fill:var(--ink-2)" x="${W - padR + 8}" y="${l.y + 3}">${esc(l.text)}</text>`).join('');
+  if (labelled) svg += labelsAt.map((l) => `<text class="axis" style="fill:var(--ink-2)" x="${W - padR + 8}" y="${l.y + 3}">${esc(l.text)}</text>`).join('');
   // Hover: crosshair + values at the nearest sample per account.
   const cols = 60;
   for (let c = 0; c < cols; c++) {
@@ -1108,8 +1281,9 @@ function overviewPage() {
   const ready = enabled.filter((a) => a.status === 'active' && !a.unavailable).length;
   const accountNotes = [];
   if (list.length > enabled.length) accountNotes.push(`${list.length - enabled.length} blocked`);
-  if (enabled.length > ready) accountNotes.push(`${enabled.length - ready} need attention`);
-  const accountSummary = accountNotes.join(' · ') || 'All routing';
+  if (enabled.length > ready) accountNotes.push(`${enabled.length - ready} ${enabled.length - ready === 1 ? 'needs' : 'need'} attention`);
+  let accountSummary = accountNotes.join(' · ');
+  if (!accountSummary) accountSummary = list.length ? 'All routing' : 'None connected';
   const weeklyAll = enabled.map((a) => ({ a, r: remaining(windowsOf(a).weekly), w: windowsOf(a).weekly })).filter((x) => x.r != null);
   const lowest = weeklyAll.slice().sort((p, q) => p.r - q.r)[0];
   const resets = weeklyAll.map((x) => ({ ...x, t: parseTime(x.w.reset_at) })).filter((x) => x.t && x.t > state.now).sort((p, q) => p.t - q.t);
@@ -1121,45 +1295,51 @@ function overviewPage() {
   <section class="tiles" aria-label="Summary">
     <div class="tile" id="live-tile" data-tip="Requests in flight right now, by account, from the proxy's own routing log.">${liveTile()}</div>
     <a class="tile" href="#/usage" ${tipAttr(`<b>${money(u?.totals.cost)}</b> at API list prices in the last 24 hours<br>${costBreakdown(u?.totals)}<hr>${esc(COST_NOTE)}`)}>
-      <div class="label">API estimate · 24h</div>
-      <div class="value">${u ? money(u.totals.cost) + unpricedMark(u.totals, u.unpriced_models) : skel(64)}${deltaChip(u?.totals.cost, u?.previous.cost)}</div>
-      <div class="foot">${u ? `${moneyShort(u.totals.savings)} saved by cache` : '&nbsp;'}</div></a>
+      <div class="label">API estimate <i>24h</i></div>
+      <div class="value">${u ? tileMoney(u.totals.cost) + unpricedMark(u.totals, u.unpriced_models) : skel(64)}</div>
+      <div class="foot">${u ? `${deltaChip(u.totals.cost, u.previous.cost)}${moneyShort(u.totals.savings)} saved by cache` : '&nbsp;'}</div></a>
     <a class="tile" href="#/usage" ${tipAttr(`<b>${full(tokens)}</b> tokens in the last 24 hours<br>${tokenBreakdown(u?.totals)}`)}>
-      <div class="label">Tokens · 24h</div>
-      <div class="value">${u ? compact(tokens) : skel(64)}${deltaChip(tokens, prev)}${sparkline(series, 'var(--info)')}</div>
-      <div class="foot">${u ? `${compact(u.totals.cache_read)} from cache` : '&nbsp;'}</div></a>
+      <div class="label">Tokens <i>24h</i></div>
+      <div class="value">${u ? compact(tokens) : skel(64)}${sparkline(series, 'var(--info)')}</div>
+      <div class="foot">${u ? `${deltaChip(tokens, prev)}${compact(u.totals.cache_read)} from cache` : '&nbsp;'}</div></a>
     <a class="tile" href="#/requests">
-      <div class="label">Requests · 24h</div>
+      <div class="label">Requests <i>24h</i></div>
       <div class="value">${u ? full(reqs) : skel(48)}</div>
-      <div class="foot ${fails ? 'tone-alarm' : ''}">${u ? (fails ? `${full(fails)} failed · ${pct(fails / Math.max(1, reqs) * 100, 1)}` : `${full(u.totals.sessions)} sessions`) : '&nbsp;'}</div></a>
-    <div class="tile">
-      <div class="label">Lowest weekly</div>
-      <div class="value ${lowest ? 'tone-' + (tone(lowest.r) || 'ok') : ''}">${lowest ? pct(lowest.r) + '<small>left</small>' : skel(48)}</div>
-      <div class="foot">${lowest ? emailHTML(lowest.a.auth_index, '', 'tile-lowest') : '&nbsp;'}</div></div>
-    <div class="tile" ${resets[0] ? `data-tip="${esc(stamp(resets[0].t))}"` : ''}>
-      <div class="label">Next weekly reset</div>
-      <div class="value">${resets[0] ? duration(resets[0].t - state.now) : (state.quota ? '—' : skel(56))}</div>
-      <div class="foot">${resets[0] ? emailHTML(resets[0].a.auth_index, '', 'tile-reset') : '&nbsp;'}</div></div>
+      <div class="foot ${fails ? 'tone-alarm' : ''}">${u ? (fails ? `${full(fails)} failed · ${pct(fails / Math.max(1, reqs) * 100, 1)}` : count(u.totals.sessions, 'session')) : '&nbsp;'}</div></a>
     <div class="tile">
       <div class="label">Accounts</div>
       <div class="value">${state.credentials ? `${ready}<small>/ ${list.length} ready</small>` : skel(48)}</div>
       <div class="foot"><span class="${enabled.length > ready ? 'tone-warn' : ''}">${state.credentials ? accountSummary : '&nbsp;'}</span></div></div>
+    <div class="tile">
+      <div class="label">Lowest weekly</div>
+      <div class="value ${lowest ? 'tone-' + (tone(lowest.r) || 'ok') : ''}">${lowest ? pct(lowest.r) + '<small>left</small>' : (state.quota ? '—' : skel(48))}</div>
+      <div class="foot">${lowest ? tileName(lowest.a.auth_index, 'tile-lowest') : '&nbsp;'}</div></div>
+    <div class="tile" ${resets[0] ? `data-tip="Weekly limit resets ${esc(stamp(resets[0].t))}"` : ''}>
+      <div class="label">Next reset</div>
+      <div class="value">${resets[0] ? duration(resets[0].t - state.now) : (state.quota ? '—' : skel(56))}</div>
+      <div class="foot">${resets[0] ? tileName(resets[0].a.auth_index, 'tile-reset') : '&nbsp;'}</div></div>
+    ${creditTile(list)}
   </section>`;
 
-  const groups = ['claude', 'codex'].filter((p) => state.provider === 'all' || state.provider === p).map((p) => {
+  const providers = ['claude', 'codex'].filter((p) => state.provider === 'all' || state.provider === p);
+  const columnsOf = Object.fromEntries(providers.map((p) => [p, limitColumns(list.filter((a) => a.provider === p))]));
+  const widest = Math.max(...providers.map((p) => columnsOf[p].total));
+  const groups = providers.map((p) => {
     const all = list.filter((a) => a.provider === p);
     const rows = shown.filter((a) => a.provider === p);
     return `<section class="group" aria-labelledby="g-${p}">
       <div class="group-head">
-        <h2 id="g-${p}">${provIcon(p)}${provName(p)} <span class="muted" style="font-weight:500;font-size:0.8125rem">${all.length}</span></h2>
-        <div class="sum">${providerSummary(enabled.filter((a) => a.provider === p))}</div>
+        <h2 id="g-${p}">${provIcon(p)}${provName(p)} <span class="muted">${all.length}</span></h2>
+        <div class="sum">${providerSummary(all)}</div>
         ${p === 'codex' && state.fast?.enabled ? `<a class="chip chip--signal" href="#/settings" data-tip="Fast mode is on for every Codex request through the proxy. Change it in Settings.">${icon('bolt', 'icon icon--sm')}Fast</a>` : ''}
         <button class="btn btn--sm" data-add="${p}">${icon('plus', 'icon icon--sm')}Add</button>
       </div>
-      ${rows.map((a) => accountRow(a, colors)).join('') || `<div class="empty">${state.credentials ? (state.filter ? 'No accounts match this filter.' : `No ${provName(p)} accounts connected.`) : skelRows()}</div>`}
+      ${rows.map((a) => accountRow(a, colors, columnsOf[p], widest)).join('') || `<div class="empty">${state.credentials ? (state.filter ? 'No accounts match this filter.' : `No ${provName(p)} accounts connected.`) : skelRows()}</div>`}
     </section>`;
   }).join('');
 
+  // Beside the two lists the chart takes their height; stacked, it stays short.
+  const chartHeight = pageWidth() >= 900 ? 260 : 190;
   const counts = { all: list.length, claude: list.filter((a) => a.provider === 'claude').length, codex: list.filter((a) => a.provider === 'codex').length };
   const keys = (u?.accounts || []).map((a) => a.auth_index);
   const buckets = (u?.series || []).map((_, i) => Object.fromEntries((u.accounts || []).map((a) => [a.auth_index, a.series[i]])));
@@ -1168,12 +1348,12 @@ function overviewPage() {
   <div class="page">
     ${signInBanner(list)}
     ${tiles}
-    <section class="panel" aria-label="Accounts">
+    <section class="panel accounts" aria-label="Accounts">
       <div class="panel-head">
         <span class="label">Accounts</span>
         <span class="info-dot" data-tip="${esc(QUOTA_NOTE)}">${icon('info', 'icon icon--sm')}</span>
         <div class="seg" role="group" aria-label="Filter by provider">
-          ${['all', 'claude', 'codex'].map((p) => `<button data-filter-provider="${p}" aria-pressed="${state.provider === p}">${p === 'all' ? 'All' : provIcon(p) + provName(p)}<span class="count">${counts[p]}</span></button>`).join('')}
+          ${['all', 'claude', 'codex'].map((p) => `<button data-filter-provider="${p}" aria-pressed="${state.provider === p}" aria-label="${p === 'all' ? 'All' : provName(p)}, ${counts[p]}">${p === 'all' ? '' : provIcon(p)}<span class="seg-name">${p === 'all' ? 'All' : provName(p)}</span><span class="count">${counts[p]}</span></button>`).join('')}
         </div>
         <label class="search"><span class="visually-hidden">Filter by account email</span>${icon('search')}
           <input id="filter" type="search" placeholder="Filter by email" value="${esc(state.filter)}" autocomplete="off"><kbd>/</kbd></label>
@@ -1183,28 +1363,41 @@ function overviewPage() {
     <div class="grid-2">
       <section class="panel">
         <div class="panel-head"><span class="label">Tokens · last 24 hours</span><a class="btn btn--sm btn--ghost" href="#/usage">Usage →</a></div>
-        <div class="panel-body">${u ? stackedBars({ buckets, start: u.start, size: u.bucket_seconds, keys, colors, metric: 'total', names: nameOf, height: 190 }) + legend(keys, colors) : skelBlock(190)}</div>
+        <div class="panel-body">${u ? stackedBars({ buckets, start: u.start, size: u.bucket_seconds, keys, colors, metric: 'total', names: nameOf, height: chartHeight }) + legend(keys, colors) : skelBlock(chartHeight)}</div>
       </section>
       <section class="panel">
         <div class="panel-head"><span class="label">Who used it · 24h</span></div>
-        <div class="panel-body">${u ? rankList(byCost(u.clients).map((c) => ({ name: c.client, logo: clientLogo(c.client), value: c.cost, alt: compact(c.total), sub: `${compact(c.total)} tokens · ${full(c.requests)} req · ${full(c.sessions)} sessions` })), money) : skelBlock(120)}
-          <div class="label" style="margin:1rem 0 0.5rem">Top models</div>
-          ${u ? rankList(byCost(u.models).slice(0, 5).map((m) => ({ name: m.model, logo: modelLogo(m.model), value: m.cost, display: costText(m), alt: compact(m.total), sub: modelTip(m) })), money) : ''}</div>
+        <div class="panel-body lists">
+          <div>${u ? rankList(byCost(u.clients).map((c) => ({ name: c.client, logo: clientLogo(c.client), value: c.cost, alt: compact(c.total), sub: `${compact(c.total)} tokens · ${full(c.requests)} req · ${count(c.sessions, 'session')}` })), money) : skelBlock(120)}</div>
+          <div><div class="label">Top models</div>
+          ${u ? rankList(byCost(u.models).slice(0, 5).map((m) => ({ name: m.model, logo: modelLogo(m.model), value: m.cost, display: costText(m), alt: compact(m.total), sub: modelTip(m) })), money) : skelBlock(120)}</div></div>
       </section>
     </div>
   </div>`;
 }
 
 function providerSummary(all) {
-  const weekly = all.map((a) => remaining(windowsOf(a).weekly)).filter((v) => v != null);
-  const five = all.map((a) => remaining(windowsOf(a).five)).filter((v) => v != null);
-  const resets = all.map((a) => parseTime(windowsOf(a).weekly?.reset_at)).filter((t) => t && t > state.now).sort((a, b) => a - b);
-  const range = (v) => (v.length ? (Math.min(...v) === Math.max(...v) ? pct(Math.min(...v)) : `${Math.round(Math.min(...v))}–${pct(Math.max(...v))}`) : '—');
-  const loaded = all.filter((a) => a.q && !a.q.cache?.stale).length;
-  return `<span data-tip="Weekly quota remaining, lowest to highest across accounts">Weekly <b>${range(weekly)}</b></span>
-    <span data-tip="5-hour quota remaining across accounts">5h <b>${range(five)}</b></span>
+  // Limits a new request could draw on, so blocked accounts are left out; credits count them all.
+  const usable = all.filter((a) => !a.disabled);
+  const weekly = usable.map((a) => remaining(windowsOf(a).weekly)).filter((v) => v != null);
+  const five = usable.map((a) => remaining(windowsOf(a).five)).filter((v) => v != null);
+  const resets = usable.map((a) => parseTime(windowsOf(a).weekly?.reset_at)).filter((t) => t && t > state.now).sort((a, b) => a - b);
+  const range = (v) => (v.length ? (Math.round(Math.min(...v)) === Math.round(Math.max(...v)) ? pct(Math.min(...v)) : `${Math.round(Math.min(...v))}–${pct(Math.max(...v))}`) : '—');
+  const loaded = usable.filter((a) => a.q && !a.q.cache?.stale).length;
+  const credits = creditTotal(all);
+  let creditText = 'off';
+  if (credits.on.length) creditText = credits.parts.map((part) => part.replace(' Codex', '')).join(' + ') || 'on';
+  return `<span data-tip="Weekly quota remaining, lowest to highest across accounts that take requests">Weekly <b>${range(weekly)}</b></span>
+    ${five.length ? `<span data-tip="5-hour quota remaining across accounts that take requests">5h <b>${range(five)}</b></span>` : ''}
     <span ${resets[0] ? `data-tip="${esc(stamp(resets[0]))}"` : ''}>Next reset <b>${resets[0] ? duration(resets[0] - state.now) : '—'}</b></span>
-    ${loaded < all.length && state.quota ? `<span class="tone-warn" data-tip="Accounts with a fresh provider snapshot. Stale ones show the last confirmed values.">${loaded}/${all.length} fresh</span>` : ''}`;
+    ${credits.known.length ? `<span data-tip="${CREDITS_NOTE}">Credits <b>${esc(creditText)}</b></span>` : ''}
+    ${loaded < usable.length && state.quota ? `<span class="tone-warn" data-tip="Accounts with a fresh provider snapshot. Stale ones show the last confirmed values.">${loaded}/${usable.length} fresh</span>` : ''}`;
+}
+function limitColumns(all) {
+  // Same cells in every row of a provider, so meters line up; a limit nobody reports takes no space.
+  const views = all.map((a) => windowsOf(a));
+  const columns = { five: views.some((v) => v.five), scoped: views.find((v) => v.scoped)?.scoped || null, credits: all.some((a) => creditsOf(a)?.on) };
+  return { ...columns, total: 1 + [columns.five, columns.scoped, columns.credits].filter(Boolean).length };
 }
 
 // The proxy marks an account as error both when its saved login stops working
@@ -1224,10 +1417,10 @@ function signInBanner(list) {
   const what = lost.length === 1 ? '1 account needs' : `${lost.length} accounts need`;
   return `<section class="signin-banner" role="alert">${icon('info')}<span><b>${what} a new sign-in.</b> The proxy cannot use ${lost.length === 1 ? 'it' : 'them'} until you sign in again.</span><div class="acts">${buttons}</div></section>`;
 }
-function accountRow(a, colors) {
+function accountRow(a, colors, columns, widest) {
   const { weekly, five, scoped } = windowsOf(a);
   const cache = a.q?.cache;
-  const statusChip = a.disabled ? '<span class="chip chip--alarm" data-tip="No new requests can use this account, even in existing sessions.">Blocked</span>'
+  const statusChip = a.disabled ? `<span class="chip" data-tip="Takes no new requests, even from existing sessions. Its limits, credits and history keep updating.">${icon('block', 'icon icon--sm')}Blocked</span>`
     : needsSignIn(a) ? `<button class="chip chip--alarm" data-relogin="${esc(a.auth_index)}" ${tipAttr('<b>The proxy cannot use this sign-in.</b><br>The saved login has usually expired or been revoked. Click to sign in again; the new login replaces this one and keeps its settings.')}>Sign in again</button>`
     : isRateLimited(a) ? limitChip(a)
     : a.unavailable ? '<span class="chip chip--alarm">Unavailable</span>'
@@ -1237,12 +1430,14 @@ function accountRow(a, colors) {
   const preferred = pref?.preferred_auth_index === a.auth_index;
   const prio = a.quota_priority;
   let prioChip = '';
-  if (prio && !preferred && !a.disabled) {
+  // The status chip already says why these take no requests.
+  const explained = a.disabled || a.status === 'error' || a.unavailable;
+  if (prio && !preferred && !explained) {
     const reason = PRIORITY_REASONS[prio.reasonCode] || '';
     const scope = 'Expected for a new session from quota and reset time; the proxy still checks model, sign-in, cooldown, configured priority and session affinity.';
     const map = {
       'quota-candidate': [pref?.mode === 'preferred' ? 'Fallback order' : 'Next by quota', 'chip--signal'],
-      'quota-eligible': ['Quota available', 'chip--ok'], 'quota-blocked': ['Quota blocked', 'chip--alarm'], unknown: ['Priority unknown', ''],
+      'quota-eligible': ['Quota available', 'chip--ok'], 'quota-blocked': [QUOTA_USED_UP[prio.reasonCode] || 'Not in rotation', 'chip--alarm'], unknown: ['Priority unknown', ''],
     }[prio.kind] || ['Priority unknown', ''];
     const help = prio.kind === 'unknown' ? 'No fresh quota/reset candidate is available. This does not identify the account currently handling a request.' : scope;
     prioChip = `<span class="chip ${map[1]}" ${tipAttr(`<b>${esc(reason)}</b><br>${esc(help)}${prio.model ? `<hr>Model context: ${esc(prio.model)}` : ''}`)}>${map[0]}</span>`;
@@ -1259,11 +1454,11 @@ function accountRow(a, colors) {
   let resetFact = '';
   if (a.provider === 'claude') {
     resetFact = allowance
-      ? `<${allowance.remaining_count > 0 ? `button class="ticket" data-ticket="${esc(a.auth_index)}" aria-label="Use a reset ticket for ${esc(a.email || 'this account')}"` : 'span'} ${tipAttr(`<b>${allowance.remaining_count} reported Claude resets remaining.</b><br>Eligible: ${allowance.eligible ? 'Yes' : 'No'} · Usable now: ${allowance.usable_now ? 'Yes' : 'No'}${allowance.at_limit != null ? ' · At limit: ' + (allowance.at_limit ? 'Yes' : 'No') : ''}<hr>From the cached snapshot.${allowance.remaining_count > 0 ? ' Click to use one.' : ''}`)}>${icon('ticket', 'icon icon--sm')}${allowance.remaining_count}</${allowance.remaining_count > 0 ? 'button' : 'span'}>`
+      ? `<${allowance.remaining_count > 0 ? `button class="ticket" data-ticket="${esc(a.auth_index)}" aria-label="Use a reset ticket for ${esc(displayName(a))}"` : 'span'} ${tipAttr(`<b>${allowance.remaining_count} reported Claude resets remaining.</b><br>Eligible: ${allowance.eligible ? 'Yes' : 'No'} · Usable now: ${allowance.usable_now ? 'Yes' : 'No'}${allowance.at_limit != null ? ' · At limit: ' + (allowance.at_limit ? 'Yes' : 'No') : ''}<hr>From the cached snapshot.${allowance.remaining_count > 0 ? ' Click to use one.' : ''}`)}>${icon('ticket', 'icon icon--sm')}${allowance.remaining_count}</${allowance.remaining_count > 0 ? 'button' : 'span'}>`
       : `<span data-tip="Claude reset allowance unknown in this snapshot.">${icon('ticket', 'icon icon--sm')}–</span>`;
   } else {
     resetFact = credits
-      ? `<${credits.available_count > 0 ? `button class="ticket" data-ticket="${esc(a.auth_index)}" aria-label="Use a reset ticket for ${esc(a.email || 'this account')}"` : 'span'} ${tipAttr(`<b>${esc(credits.available_count)} reset tickets available.</b><br>Applicable now: ${esc(credits.applicable_available_count ?? 'unknown')}.${a.q?.extras?.credits?.balance ? `<br>Credit balance: ${esc(Number(a.q.extras.credits.balance).toLocaleString(undefined, { maximumFractionDigits: 0 }))}` : ''}${credits.available_count > 0 ? '<hr>Click to use one.' : ''}`)}>${icon('ticket', 'icon icon--sm')}${esc(credits.available_count)}</${credits.available_count > 0 ? 'button' : 'span'}>`
+      ? `<${credits.available_count > 0 ? `button class="ticket" data-ticket="${esc(a.auth_index)}" aria-label="Use a reset ticket for ${esc(displayName(a))}"` : 'span'} ${tipAttr(`<b>${esc(credits.available_count)} reset tickets available.</b><br>Applicable now: ${esc(credits.applicable_available_count ?? 'unknown')}.${credits.available_count > 0 ? '<hr>Click to use one.' : ''}`)}>${icon('ticket', 'icon icon--sm')}${esc(credits.available_count)}</${credits.available_count > 0 ? 'button' : 'span'}>`
       : `<span data-tip="Reset-ticket count unavailable from the quota response.">${icon('ticket', 'icon icon--sm')}–</span>`;
   }
   const actTip = act ? `<b>${act.completed_in_current_window} completed</b> in the current 10-minute window<br>Lifetime attempts: ${full(act.success)} successful · ${full(act.failed)} failed<hr>Completed requests, not in-flight.` : 'Completed activity unavailable';
@@ -1277,26 +1472,32 @@ function accountRow(a, colors) {
     : conflict ? 'More than one native priority is present. Mark one account or unmark to return to automatic order.'
     : 'Prefer this account when it is eligible; selecting it replaces the other priority account for this provider.<hr>Applies to new bindings and genuine failover; existing sticky sessions keep their account.';
 
-  if (a.disabled) prioTip = 'Unblock the account to use it for routing. Its priority is saved.';
-  const priorityLocked = saving || !pref || a.disabled;
   const changingBlock = state.busy.has(a.auth_index);
   const live = liveOf(a.auth_index);
-  return `<article class="acct${live?.in_flight ? ' acct--live' : ''}${needsSignIn(a) ? ' acct--signin' : ''}" data-index="${esc(a.auth_index)}">
+  const states = [live?.in_flight ? 'acct--live' : '', needsSignIn(a) ? 'acct--signin' : '', a.disabled ? 'acct--blocked' : ''].filter(Boolean).join(' ');
+  const cells = [quotaCell(weekly, '7d', '7-day limit')];
+  if (columns.five) cells.push(quotaCell(five, '5h', '5-hour limit'));
+  if (columns.scoped) cells.push(quotaCell(scoped, modelLabel(scoped || columns.scoped), '7-day ' + modelLabel(scoped || columns.scoped) + ' limit'));
+  if (columns.credits) cells.push(creditCell(creditsOf(a)));
+  const spinner = '<svg class="icon icon--sm spin"><use href="#i-refresh"/></svg>';
+  // A blocked account cannot be preferred, so its one useful action takes that place.
+  const action = a.disabled
+    ? `<button class="prio prio--unblock" data-unblock="${esc(a.auth_index)}" ${changingBlock ? 'disabled' : ''} data-tip="Let new requests use this account again. Its priority was kept." aria-label="Unblock ${esc(displayName(a))}">${changingBlock ? spinner : icon('refresh', 'icon icon--sm')}Unblock</button>`
+    : `<button class="prio" data-prio="${esc(a.auth_index)}" aria-pressed="${preferred}" ${saving || !pref ? 'disabled' : ''} ${tipAttr(prioTip)} aria-label="${preferred ? 'Unmark priority for ' : 'Mark as priority: '}${esc(displayName(a))}">${saving ? spinner : icon('star', 'icon icon--sm')}${conflict && !preferred ? 'Conflict' : 'Priority'}</button>`;
+  return `<article class="acct ${states}" data-index="${esc(a.auth_index)}">
     <span class="swatch" style="background:${colors[a.auth_index]}" aria-hidden="true"></span>
     <div class="who">
       <span class="email" ${state.privacy ? '' : `title="${esc(a.email || '')}"`}>${emailHTML(a.auth_index, 'Account ' + a.auth_index.slice(0, 6))}</span>
       <span class="meta"><span data-live="${esc(a.auth_index)}" style="display:contents">${liveChip(a.auth_index)}</span>${statusChip}${prioChip}${staleChip}${plan ? `<span class="chip">${esc(plan)}</span>` : ''}<span ${tipAttr(metaTip)}>${updated ? 'checked ' + esc(ago(updated)) : 'not checked'}</span></span>
     </div>
-    <div class="windows">${quotaCell(weekly, '7d', '7-day limit')}${quotaCell(five, '5h', '5-hour limit')}${scoped ? quotaCell(scoped, modelLabel(scoped), '7-day ' + modelLabel(scoped) + ' limit') : '<div class="win win--empty"></div>'}</div>
-    <div class="use" ${tipAttr(`<b>${full(tokens24)}</b> tokens in 24h · <b>${full(tokens7)}</b> in 7 days<br>API estimate <b>${money(a.u?.cost || 0)}</b> in 24h · <b>${money(a.w?.cost || 0)}</b> in 7 days${a.u ? `<br>${full(a.u.requests)} requests · ${full(a.u.sessions)} sessions${a.u.latency_p50_ms ? ' · p50 ' + ms(a.u.latency_p50_ms) : ''}${a.u.tps_p50 ? ' · ' + tps(a.u.tps_p50) + ' tok/s' : ''}` : ''}${lastUsed(a) ? '<br>Last request ' + esc(stamp(lastUsed(a))) : ''}`)}>
-      <span class="big">${compact(tokens24)}${sparkline(spark, colors[a.auth_index], 56, 18)}</span>
-      <span class="sub"><b>${moneyShort(a.u?.cost || 0)}</b> · ${compact(tokens7)} wk${lastUsed(a) ? ' · ' + esc(ago(lastUsed(a))) : ''}</span></div>
-    <div class="facts-col">
-      <button class="prio" data-prio="${esc(a.auth_index)}" aria-pressed="${preferred}" ${priorityLocked ? 'disabled' : ''} ${tipAttr(esc(prioTip))}
-        aria-label="${preferred ? 'Unmark priority for ' : 'Mark as priority: '}${esc(a.email || 'this account')}">${saving ? `<svg class="icon icon--sm spin"><use href="#i-refresh"/></svg>` : icon('star', 'icon icon--sm')}${preferred ? 'Priority' : conflict ? 'Conflict' : 'Priority'}</button>
-      <div class="facts"><span ${tipAttr(actTip)}>${icon('bolt', 'icon icon--sm')}${reqs10 ?? '–'}</span>${resetFact}</div>
+    <div class="windows" style="--cols:${widest}">${cells.join('')}</div>
+    <div class="tail">
+      <div class="use" ${tipAttr(`<b>${full(tokens24)}</b> tokens in 24h · <b>${full(tokens7)}</b> in 7 days<br>API estimate <b>${money(a.u?.cost || 0)}</b> in 24h · <b>${money(a.w?.cost || 0)}</b> in 7 days${a.u ? `<br>${count(a.u.requests, 'request')} · ${count(a.u.sessions, 'session')}${a.u.latency_p50_ms ? ' · p50 ' + ms(a.u.latency_p50_ms) : ''}${a.u.tps_p50 ? ' · ' + tps(a.u.tps_p50) + ' tok/s' : ''}` : ''}${lastUsed(a) ? '<br>Last request ' + esc(stamp(lastUsed(a))) : ''}`)}>
+        <span class="big">${compact(tokens24)}${sparkline(spark, colors[a.auth_index], 56, 18)}</span>
+        <span class="sub"><b>${moneyShort(a.u?.cost || 0)}</b><span class="week"> · ${compact(tokens7)} wk</span>${lastUsed(a) ? ' · ' + esc(ago(lastUsed(a))) : ''}</span></div>
+      <div class="acts"><div class="facts"><span ${tipAttr(actTip)}>${icon('bolt', 'icon icon--sm')}${reqs10 == null ? '–' : compact(reqs10)}</span>${resetFact}</div>${action}</div>
     </div>
-    <button class="btn btn--icon btn--ghost" data-actions="${esc(a.auth_index)}" ${changingBlock ? 'disabled' : ''} aria-haspopup="menu" aria-expanded="false" aria-label="Actions for ${esc(a.email || 'account')}">${icon('dots')}</button>
+    <button class="btn btn--icon btn--ghost" data-actions="${esc(a.auth_index)}" ${changingBlock ? 'disabled' : ''} aria-haspopup="menu" aria-expanded="false" aria-label="Actions for ${esc(displayName(a))}">${icon('dots')}</button>
   </article>`;
 }
 
@@ -1319,10 +1520,10 @@ function liveChip(index) {
 }
 function updateLive() {
   // Patch only the live bits so tooltips, menus and focus survive the 3 s refresh.
-  document.querySelectorAll('[data-live]').forEach((el) => { el.innerHTML = liveChip(el.dataset.live); });
+  document.querySelectorAll('[data-live]').forEach((el) => morph(el, liveChip(el.dataset.live)));
   document.querySelectorAll('.acct[data-index]').forEach((row) => row.classList.toggle('acct--live', (liveOf(row.dataset.index)?.in_flight || 0) > 0));
   const tile = $('#live-tile');
-  if (tile) tile.innerHTML = liveTile();
+  if (tile) morph(tile, liveTile());
 }
 function liveTile() {
   const view = state.liveView;
@@ -1337,15 +1538,28 @@ function liveTile() {
 }
 
 function quotaCell(w, label, aria) {
-  if (!w) return `<div class="win win--empty"><div class="win-top">${esc(label)} <b class="muted">—</b></div><div class="meter"></div><div class="win-foot">No window reported</div></div>`;
+  if (!w) return limitCell({ label, text: '—', muted: true, foot: '<span class="lead">Not reported</span>' });
   const r = remaining(w), t = tone(r);
   const reset = parseTime(w.reset_at);
-  const foot = !reset ? 'No reset time' : reset <= state.now ? 'Reset passed · awaiting check' : 'Resets in ' + duration(reset - state.now);
-  const flag = t === 'alarm' ? '<span class="flag tone-alarm">Very low</span>' : t === 'warn' ? '<span class="flag tone-warn">Low</span>' : '';
-  return `<div class="win" ${reset ? `data-tip="${esc(aria)} resets ${esc(stamp(reset))}"` : ''}>
-    <div class="win-top">${esc(label)} <b class="${t ? 'tone-' + t : ''}">${r == null ? '—' : pct(r)}</b><span>left</span>${flag}</div>
-    <div class="meter" role="progressbar" aria-label="${esc(aria)} remaining" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${r ?? ''}"><i class="${t}" style="transform:scaleX(${(r ?? 0) / 100})"></i></div>
-    <div class="win-foot">${esc(foot)}</div></div>`;
+  let foot = 'No reset time';
+  if (reset) foot = `<span class="lead">Resets in </span>${duration(reset - state.now)}`;
+  if (reset && reset <= state.now) foot = '<span class="lead extra">Reset passed · </span>awaiting check';
+  return limitCell({ label, aria, text: r == null ? '—' : pct(r), unit: 'left', tone: t, flag: { alarm: 'Very low', warn: 'Low' }[t], share: r == null ? null : r / 100, foot,
+    tip: reset ? `${aria} resets ${stamp(reset)}` : '' });
+}
+function creditCell(c) {
+  if (!c) return limitCell({ label: 'Credits', kind: 'win--credits', text: '—', muted: true, foot: '<span class="lead">Not reported</span>' });
+  const t = c.flag === 'Limit hit' || (c.on && c.left === 0) ? 'alarm' : tone(c.share == null ? null : c.share * 100);
+  return limitCell({ label: 'Credits', kind: 'win--credits', aria: 'Credit limit', text: c.text, unit: c.unit, muted: !c.on, tone: t, flag: c.flag, share: c.share, foot: c.foot, tip: c.tip });
+}
+function limitCell({ label, kind = '', aria = '', text, unit = '', muted = false, tone: t = '', flag = '', share = null, foot = '', tip: help = '' }) {
+  // Values round to whole percents; the meter keeps a visible sliver until a limit is really gone.
+  const level = share ? Math.max(0.015, Math.min(1, share)) : 0;
+  const meter = share == null ? '<div class="meter meter--none"></div>'
+    : `<div class="meter" role="progressbar" aria-label="${esc(aria)} remaining" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(share * 100)}"><i class="${t}" style="transform:scaleX(${level})"></i></div>`;
+  const toneClass = t ? 'tone-' + t : '';
+  const valueClass = muted ? 'none' : toneClass;
+  return `<div class="win ${kind}" ${help ? `data-tip="${esc(help)}"` : ''}><span class="win-name">${esc(label)}</span>${meter}<span class="win-val"><b class="${valueClass}">${esc(text)}</b>${unit ? `<span> ${unit}</span>` : ''}</span><span class="win-flag ${toneClass}">${esc(flag || '')}</span><span class="win-foot">${foot}</span></div>`;
 }
 
 function tokenBreakdown(t) {
@@ -1401,10 +1615,10 @@ function usagePage() {
     <div class="page-head"><h1>Usage</h1>
       <div class="seg" role="group" aria-label="Range">${['24h', '7d', '30d', '90d'].map((k) => `<button data-range="${k}" aria-pressed="${r === k}">${k}</button>`).join('')}</div>
     </div>
-    <section class="tiles">
-      <div class="tile" ${tipAttr(`${costBreakdown(t)}<hr>${esc(COST_NOTE)}`)}><div class="label">API estimate</div><div class="value">${t ? money(t.cost) + unpricedMark(t, u.unpriced_models) : skel(64)}${deltaChip(t?.cost, p?.cost)}</div><div class="foot">${t ? (t.total ? `${money(t.cost / t.total * 1e6)} per 1M tokens` : 'no traffic') : '&nbsp;'}</div></div>
-      <div class="tile" ${tipAttr(tokenBreakdown(t))}><div class="label">Tokens</div><div class="value">${t ? compact(t.total) : skel(64)}${deltaChip(t?.total, p?.total)}</div><div class="foot">${t ? `${compact(t.output)} output` : '&nbsp;'}</div></div>
-      <div class="tile"><div class="label">Requests</div><div class="value">${t ? full(t.requests) : skel(48)}${deltaChip(t?.requests, p?.requests)}</div><div class="foot">${t ? `${money(t.cost / Math.max(1, t.requests))} each` : '&nbsp;'}</div></div>
+    <section class="tiles tiles--seven">
+      <div class="tile" ${tipAttr(`${costBreakdown(t)}<hr>${esc(COST_NOTE)}`)}><div class="label">API estimate</div><div class="value">${t ? tileMoney(t.cost) + unpricedMark(t, u.unpriced_models) : skel(64)}</div><div class="foot">${deltaChip(t?.cost, p?.cost)}${t ? (t.total ? `${money(t.cost / t.total * 1e6)} per 1M tokens` : 'no traffic') : '&nbsp;'}</div></div>
+      <div class="tile" ${tipAttr(tokenBreakdown(t))}><div class="label">Tokens</div><div class="value">${t ? compact(t.total) : skel(64)}</div><div class="foot">${deltaChip(t?.total, p?.total)}${t ? `${compact(t.output)} output` : '&nbsp;'}</div></div>
+      <div class="tile"><div class="label">Requests</div><div class="value">${t ? full(t.requests) : skel(48)}</div><div class="foot">${deltaChip(t?.requests, p?.requests)}${t ? `${money(t.cost / Math.max(1, t.requests))} each` : '&nbsp;'}</div></div>
       <div class="tile" data-tip="Median output tokens per second after the first token, over ${esc(full(u?.tps_samples))} streamed responses with at least 16 output tokens."><div class="label">Output speed</div><div class="value">${u ? tps(u.tps_p50) + '<small>tok/s</small>' : skel(48)}</div><div class="foot">median, after first token</div></div>
       <div class="tile"><div class="label">Sessions</div><div class="value">${t ? full(t.sessions) : skel(40)}</div><div class="foot">distinct client sessions</div></div>
       <div class="tile" data-tip="Share of input tokens served from the provider's prompt cache"><div class="label">Cache hit</div><div class="value">${t ? pct(cacheHit) : skel(40)}</div><div class="foot">${t ? `${money(t.savings)} saved` : '&nbsp;'}</div></div>
@@ -1456,9 +1670,9 @@ function statusName(s) {
 function accountTable(u, colors) {
   if (!u.accounts.length) return '<p class="muted" style="margin:0;font-size:0.8125rem">No traffic in this range.</p>';
   const total = Math.max(1, u.totals.total);
-  return `<table class="data"><thead><tr><th>Account</th><th>Share</th><th>Total</th><th data-tip="${esc(COST_NOTE)}">API est.</th><th>Input</th><th>Cache read</th><th>Cache write</th><th>Output</th><th>Requests</th><th>Failed</th><th data-tip="Median output tokens per second after the first token">tok/s</th><th>p50</th><th>p95</th><th>TTFT</th><th>Last used</th></tr></thead><tbody>
+  return `<table class="data data--pin"><thead><tr><th>Account</th><th>Share</th><th>Total</th><th data-tip="${esc(COST_NOTE)}">API est.</th><th>Input</th><th>Cache read</th><th>Cache write</th><th>Output</th><th>Requests</th><th>Failed</th><th data-tip="Median output tokens per second after the first token">tok/s</th><th>p50</th><th>p95</th><th>TTFT</th><th>Last used</th></tr></thead><tbody>
     ${u.accounts.map((a) => `<tr data-key="${esc(a.auth_index)}">
-      <td><span class="who-cell"><span class="swatch" style="background:${colors[a.auth_index]}"></span>${provIcon(a.provider)}<span>${emailHTML(a.auth_index, nameOf(a.auth_index), 'table')}</span>${labels()[a.auth_index]?.removed_at ? '<span class="chip">removed</span>' : ''}</span></td>
+      <td><span class="who-cell"><span class="swatch" style="background:${colors[a.auth_index]}"></span>${provIcon(a.provider)}<span ${state.privacy ? '' : `title="${esc(nameOf(a.auth_index))}"`}>${emailHTML(a.auth_index, nameOf(a.auth_index), 'table')}</span>${labels()[a.auth_index]?.removed_at ? '<span class="chip">removed</span>' : ''}</span></td>
       <td><span class="share"><i style="width:${(a.total / total) * 100}%;background:${colors[a.auth_index]}"></i></span>${pct(a.total / total * 100)}</td>
       <td data-tip="${esc(full(a.total))}"><b>${compact(a.total)}</b></td>
       <td ${tipAttr(costBreakdown(a))}><b>${costText(a)}</b></td>
@@ -2211,6 +2425,10 @@ document.addEventListener('click', (e) => {
   else if (t.id === 'privacy') setPrivacy(!state.privacy);
   else if (t.dataset.prio) setPriority(t.dataset.prio);
   else if (t.dataset.ticket) askReset(t.dataset.ticket);
+  else if (t.dataset.unblock) {
+    const blocked = accounts().find((a) => a.auth_index === t.dataset.unblock);
+    if (blocked) changeBlock(blocked);
+  }
   else if (t.dataset.relogin) startRelogin(t.dataset.relogin);
   else if (t.dataset.actions) {
     if (menuFor === t) { closeMenu(); return; }
@@ -2220,6 +2438,8 @@ document.addEventListener('click', (e) => {
     if (!account) return;
     const blockAction = { label: 'Block account…', icon: 'block', run: () => askBlock(account) };
     const unblockAction = { label: 'Unblock account', icon: 'refresh', run: () => changeBlock(account) };
+    // Opened from the keyboard (a click without a pointer) it just appears.
+    menu.toggleAttribute('data-instant', e.detail === 0);
     openMenu(t, [
       { label: 'Check usage', icon: 'refresh', run: () => checkUsage(index) },
       { label: 'Sign in again…', icon: 'ext', run: () => startRelogin(index) },

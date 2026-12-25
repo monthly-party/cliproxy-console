@@ -23,7 +23,10 @@ MAX_BYTES = 1 << 20
 MAX_ACCOUNTS = 64
 INTERVAL = 600
 CLAUDE_USAGE_URL = 'https://api.anthropic.com/api/oauth/usage'
+# Reset tickets only need the grants. The scheduled read also wants the credits
+# spent outside the subscription, which skip_spend=1 leaves out.
 CLAUDE_RESET_USAGE_URL = CLAUDE_USAGE_URL + '?cedar_ember=1&skip_spend=1'
+CLAUDE_SCHEDULED_USAGE_URL = CLAUDE_USAGE_URL + '?cedar_ember=1'
 
 
 def iso(value):
@@ -155,7 +158,7 @@ def api(key, path, payload=None):
 def usage_payload(record, provider):
     headers = {'Authorization':'Bearer $TOKEN$', 'Content-Type':'application/json'}
     if provider == 'claude':
-        url = CLAUDE_RESET_USAGE_URL
+        url = CLAUDE_SCHEDULED_USAGE_URL
         headers.update({'User-Agent':'claude-cli/2.1.287 (external, cli)',
                         'anthropic-beta':'oauth-2025-04-20'})
     else:
@@ -271,6 +274,40 @@ def safe_claude_reset_allowance(body, now=None):
         return None
 
 
+def minor_amount(value, exponent):
+    """An amount in minor units (cents) as major units, or None when it is not stated."""
+    value = number(value) if isinstance(value,(int,float)) else None
+    if value is None or type(exponent) is not int or not 0 <= exponent <= 4:
+        return None
+    return value/10**exponent
+
+
+def currency_code(value):
+    return value if isinstance(value,str) and re.fullmatch(r'[A-Z]{3}',value) else None
+
+
+def claude_usage_credits(body):
+    """Claude's paid usage outside the subscription, in major currency units.
+
+    extra_usage is the shape the Agent SDK documents (amounts in minor units).
+    The prepaid balance is only in the spend block, as a money object.
+    """
+    extra = body.get('extra_usage')
+    if not isinstance(extra,dict) or type(extra.get('is_enabled')) is not bool:
+        # Not reported is not the same as turned off.
+        return None
+    spend = body.get('spend') if isinstance(body.get('spend'),dict) else {}
+    spent = spend.get('used') if isinstance(spend.get('used'),dict) else {}
+    balance = spend.get('balance') if isinstance(spend.get('balance'),dict) else {}
+    exponent = 2 if extra.get('decimal_places') is None else extra['decimal_places']
+    return {'enabled':extra['is_enabled'],
+            'used':minor_amount(extra.get('used_credits'),exponent),
+            'limit':minor_amount(extra.get('monthly_limit'),exponent),
+            'balance':minor_amount(balance.get('amount_minor'),balance.get('exponent',2)),
+            'currency':currency_code(extra.get('currency') or balance.get('currency') or spent.get('currency')),
+            'limit_reached':extra.get('spend_limit_reached') is True}
+
+
 def safe_quota_body(provider, body, now=None):
     # Keep only the provider's quota schema. Unexpected credentials, URLs,
     # request content or provider error bodies cannot enter the disk cache.
@@ -284,7 +321,7 @@ def safe_quota_body(provider, body, now=None):
               'used_credits','allowed','limit_reached','primary_window','secondary_window',
               'used_percent','limit_window_seconds','reset_at','reset_after_seconds',
               'limit_name','metered_feature','rate_limit','has_credits','unlimited',
-              'balance','available_count','applicable_available_count'}
+              'balance','overage_limit_reached','available_count','applicable_available_count'}
     def clean(value,depth=0):
         if depth > 8:
             return None
@@ -299,6 +336,8 @@ def safe_quota_body(provider, body, now=None):
     if provider == 'claude':
         allowance=safe_claude_reset_allowance(body,now)
         if allowance is not None: result['claude_reset_allowance']=allowance
+        usage_credits=claude_usage_credits(body)
+        if usage_credits is not None: result['claude_usage_credits']=usage_credits
     return result
 
 
@@ -381,7 +420,7 @@ class SharedQuotaCollector:
         with self.lock:
             now = self.clock()
             url = payload.get('url')
-            provider = {CLAUDE_USAGE_URL:'claude',CLAUDE_RESET_USAGE_URL:'claude',
+            provider = {CLAUDE_USAGE_URL:'claude',CLAUDE_SCHEDULED_USAGE_URL:'claude',
                         'https://chatgpt.com/backend-api/wham/usage':'codex'}.get(url)
             index = str(payload.get('authIndex',''))
             if not provider or not index or payload.get('method') != 'GET':
@@ -395,10 +434,10 @@ class SharedQuotaCollector:
             if now.timestamp() < (number(entry.get('next_check_at')) or 0):
                 return self._view(entry,now)
             # The browser still permits only plain usage. Upgrade its one shared
-            # scheduled read to the exact official no-spend query internally.
+            # scheduled read internally so it also returns reset grants and credits.
             # Both URLs share the same cache key,600s deadline and Retry-After.
             if provider == 'claude':
-                payload=dict(payload,url=CLAUDE_RESET_USAGE_URL)
+                payload=dict(payload,url=CLAUDE_SCHEDULED_USAGE_URL)
             status,reply = self.request(self.key,'/requests/api-call',payload)
             if not isinstance(reply,dict):
                 reply = {}
@@ -464,7 +503,9 @@ class SharedQuotaCollector:
                     provider = record.get('provider',record.get('type'))
                     provider = 'claude' if provider == 'anthropic' else provider
                     index = str(record.get('auth_index',''))
-                    if provider in ('claude','codex') and index and not record.get('disabled'):
+                    # A blocked account takes no requests, but its limits and
+                    # credits still move and stay on the page.
+                    if provider in ('claude','codex') and index:
                         records[index] = (record,provider)
                 changed_records = set(records) != set(self.records)
                 self.records = records

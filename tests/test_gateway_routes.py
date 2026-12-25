@@ -1,8 +1,45 @@
 import json
+import tempfile
 import unittest
+from datetime import datetime, timezone
+from pathlib import Path
+from types import SimpleNamespace
 
 from account_preferences import AccountPreferences, PreferenceError
-from management_gateway_owner import validate_request
+from management_gateway_owner import Gateway, validate_request
+from quota_poller import SharedQuotaCollector
+
+
+class QuotaOverviewTests(unittest.TestCase):
+    def overview(self, provider, body):
+        with tempfile.TemporaryDirectory() as folder:
+            def request(key, path, payload=None):
+                if path == '/credentials':
+                    return 200, {'files': [{'provider': provider, 'auth_index': 'a', 'disabled': True}]}
+                return 200, {'status_code': 200, 'body': body}
+            collector = SharedQuotaCollector('key', Path(folder)/'snapshot.json', Path(folder)/'cache.json',
+                                             clock=lambda: datetime(2026, 12, 25, tzinfo=timezone.utc),
+                                             request=request, initial_grace_seconds=0)
+            collector.tick()
+            return Gateway.quota_overview(SimpleNamespace(quota_collector=collector))['accounts']
+
+    def test_blocked_claude_account_reports_limits_and_credits(self):
+        [account] = self.overview('claude', {
+            'seven_day': {'utilization': 30, 'resets_at': '2026-12-28T03:00:00Z'},
+            'extra_usage': {'is_enabled': True, 'monthly_limit': 2000, 'used_credits': 500, 'currency': 'USD'}})
+        self.assertEqual(account['windows'][0]['used_percent'], 30)
+        self.assertEqual(account['extras']['usage_credits'], {
+            'enabled': True, 'used': 5.0, 'limit': 20.0, 'balance': None, 'currency': 'USD', 'limit_reached': False})
+
+    def test_blocked_codex_account_reports_limits_and_credits(self):
+        [account] = self.overview('codex', {
+            'rate_limit': {'allowed': True, 'primary_window': {'used_percent': 6, 'limit_window_seconds': 604800,
+                                                               'reset_at': 1798743289}},
+            'credits': {'has_credits': True, 'unlimited': False, 'overage_limit_reached': True, 'balance': '1250.5',
+                        'approx_local_messages': [1, 2]}})
+        self.assertEqual(account['windows'][0]['used_percent'], 6)
+        self.assertEqual(account['extras']['credits'], {
+            'has_credits': True, 'unlimited': False, 'overage_limit_reached': True, 'balance': '1250.5'})
 
 
 class AccountStatusTests(unittest.TestCase):

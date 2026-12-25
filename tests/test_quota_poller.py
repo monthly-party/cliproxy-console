@@ -7,7 +7,7 @@ import unittest
 import threading
 from concurrent.futures import ThreadPoolExecutor
 
-from quota_poller import SharedQuotaCollector, normalize, iso, reset, usage_payload
+from quota_poller import SharedQuotaCollector, claude_usage_credits, normalize, iso, reset, usage_payload
 Poller = SharedQuotaCollector
 
 
@@ -57,6 +57,28 @@ class NormalizationTests(unittest.TestCase):
             self.assertEqual(normalize('claude',{'seven_day':{'utilization':percent}},self.now),[])
         self.assertIsNone(reset('bad',self.now))
         self.assertIsNone(reset('2026-10-02T12:00:00',self.now))
+
+
+class ClaudeCreditTests(unittest.TestCase):
+    def test_turned_off_as_the_provider_reports_it(self):
+        body = {'extra_usage':{'is_enabled':False,'monthly_limit':None,'used_credits':None,'utilization':None,
+                               'currency':None,'decimal_places':None,'spend_limit_reached':False},
+                'spend':{'used':{'amount_minor':0,'currency':'USD','exponent':2},'limit':None,'balance':None}}
+        self.assertEqual(claude_usage_credits(body),{'enabled':False,'used':None,'limit':None,
+            'balance':None,'currency':'USD','limit_reached':False})
+
+    def test_zero_is_an_amount_and_other_currencies_keep_their_decimals(self):
+        body = {'extra_usage':{'is_enabled':True,'monthly_limit':0,'used_credits':1500,'currency':'JPY',
+                               'decimal_places':0,'spend_limit_reached':True}}
+        self.assertEqual(claude_usage_credits(body),{'enabled':True,'used':1500.0,'limit':0.0,
+            'balance':None,'currency':'JPY','limit_reached':True})
+
+    def test_unreported_or_malformed_credits_stay_unknown(self):
+        for body in ({},{'extra_usage':None},{'extra_usage':[]},{'extra_usage':{'is_enabled':'yes'}}):
+            self.assertIsNone(claude_usage_credits(body),body)
+        body = {'extra_usage':{'is_enabled':True,'monthly_limit':'lots','used_credits':True,'currency':'<script>'}}
+        self.assertEqual(claude_usage_credits(body),{'enabled':True,'used':None,'limit':None,
+            'balance':None,'currency':None,'limit_reached':False})
 
 
 class PollerTests(unittest.TestCase):
@@ -139,12 +161,28 @@ class PollerTests(unittest.TestCase):
         self.assertEqual(retained['used_percent'],100)
         self.assertEqual(retained['observed_at'],observed)
 
-    def test_disabled_or_removed_accounts_pruned(self):
+    def test_removed_accounts_pruned(self):
         self.poller.tick()
-        self.records[0]['disabled'] = True
+        self.records.clear()
         self.advance(600)
         self.poller.tick()
         self.assertEqual(json.loads(self.snapshot.read_text())['accounts'],{})
+
+    def test_blocked_account_keeps_reporting_its_limits(self):
+        self.poller.tick()
+        self.records[0]['disabled'] = True
+        self.reply = {'status_code':200,'body':{'seven_day':{
+            'utilization':42,'resets_at':'2026-10-09T13:00:00Z'}}}
+        self.advance(600)
+        self.poller.tick()
+        saved = json.loads(self.snapshot.read_text())['accounts']['safe-index']
+        self.assertEqual(saved['windows'][0]['used_percent'],42)
+        self.assertEqual(saved['observed_at'],iso(self.now))
+
+    def test_account_already_blocked_at_start_is_read(self):
+        self.records[0]['disabled'] = True
+        self.poller.tick()
+        self.assertIn('safe-index',json.loads(self.snapshot.read_text())['accounts'])
 
     def test_restart_retains_exhausted_snapshot(self):
         self.poller.tick()
@@ -227,6 +265,23 @@ class PollerTests(unittest.TestCase):
         self.assertNotIn('MUST-NOT-PERSIST',content)
         self.assertNotIn('INTERNAL-ONLY-KEY',content)
         self.assertEqual(os.stat(Path(self.temporary.name)/'cache.json').st_mode & 0o777,0o600)
+
+    def test_scheduled_claude_read_includes_spending(self):
+        self.poller.tick()
+        payload = next(p for path,p in self.calls if path == '/requests/api-call')
+        self.assertEqual(payload['url'],'https://api.anthropic.com/api/oauth/usage?cedar_ember=1')
+
+    def test_cache_keeps_claude_credits_without_the_raw_spend_block(self):
+        self.reply = {'status_code':200,'body':{
+            'seven_day':{'utilization':50,'resets_at':'2026-10-03T12:00:00Z'},
+            'extra_usage':{'is_enabled':True,'monthly_limit':5000,'used_credits':1234,'currency':'USD'},
+            'spend':{'balance':{'amount_minor':850,'currency':'USD','exponent':2},'disclaimer':'MUST-NOT-PERSIST'}}}
+        self.poller.get(usage_payload(self.records[0],'claude'))
+        content = (Path(self.temporary.name)/'cache.json').read_text()
+        self.assertNotIn('MUST-NOT-PERSIST',content)
+        body = json.loads(content)['entries']['claude:safe-index']['good_reply']['body']
+        self.assertEqual(body['claude_usage_credits'],{'enabled':True,'used':12.34,'limit':50.0,
+            'balance':8.5,'currency':'USD','limit_reached':False})
 
     def test_cold_start_grace_prevents_upstream_requests_and_persists(self):
         calls = []

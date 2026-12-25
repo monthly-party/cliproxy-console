@@ -7,7 +7,10 @@ Code, Codex and other clients can keep working when one account runs low.
 What it shows and does:
 
 - **Quota per account**: weekly, 5-hour and model-scoped (e.g. Fable) windows from the
-  providers, reset countdowns, low/very-low warnings, reset tickets, Codex credit balance.
+  providers, reset countdowns, low/very-low warnings, reset tickets.
+- **Credits outside the subscription**: Claude usage credits (spent, monthly limit, prepaid
+  balance) and Codex credits per account, with a total on the overview. Amounts come from the
+  same scheduled usage read as the limits; accounts with credits turned off just say so.
 - **Which account is serving right now**: requests in flight per account and sticky sessions,
   read from the proxy's own routing log.
 - **Token usage per account**: a local ledger of every request (input, cache read/write,
@@ -18,14 +21,17 @@ What it shows and does:
   savings. Prices come from LiteLLM's public table (the source T3 Code's usage page uses);
   long-context tiers are applied per request. The accounts are subscriptions, so it is an
   estimate, not a bill.
-- **Phone layout**: bottom tab bar, stacked rows instead of wide tables, tap for chart and
-  figure details.
+- **Any width**: the page lays out by the space it really has, so a split pane, a phone or a
+  very wide window all work. Phones get a bottom tab bar, stacked rows instead of wide tables,
+  and tap for chart and figure details.
 - **Quota history**: weekly usage per account over time.
 - **Account actions**: add (OAuth sign-in), remove, set a priority account, check usage
   now, use a reset ticket (hold to confirm, re-checked with the provider first), sign in
-  again.
+  again, block and unblock.
+- **Block an account**: it takes no new requests, not even from sessions already tied to it.
+  Only routing stops: its limits, credits and usage history keep updating.
 - **Sign-in alerts**: when the proxy can no longer refresh an account's login, the overview
-  shows a red banner and that account's row pulses until you sign in again.
+  shows a red banner and that account's row turns red until you sign in again.
 - **Settings**: Codex fast mode, a switch that asks for priority processing on every Codex
   request through the proxy, from every client. The Codex group shows a Fast chip while it
   is on. It is a single payload override rule

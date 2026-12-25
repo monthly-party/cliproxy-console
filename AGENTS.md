@@ -14,6 +14,9 @@
   gets localhost banned from the management API for 30 minutes, so fake every proxy call.
 - Using reset tickets and changing the priority account are real account actions. Don't
   trigger them while testing.
+- UI changes: `make preview` serves the page on fake data. Check the `worst`, `many` and `offline`
+  datasets from 320 to 2560 px. Lay out with the `page` and `accounts` container queries, not the
+  window's width.
 - Machine-specific values (paths, ports, hostnames, logins, unit names) belong in config.env,
   never in tracked files.
 - New UI that shows an account email must use `emailHTML(index, fallback, spot)` or `aliasOf`.
