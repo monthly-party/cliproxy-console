@@ -283,6 +283,62 @@ class PollerTests(unittest.TestCase):
         self.assertEqual(body['claude_usage_credits'],{'enabled':True,'used':12.34,'limit':50.0,
             'balance':8.5,'currency':'USD','limit_reached':False})
 
+    def test_cache_lists_claude_tickets_with_their_expiry(self):
+        self.now = datetime(2026,10,2,12,0,tzinfo=timezone.utc)
+        self.reply = {'status_code':200,'body':{
+            'seven_day':{'utilization':50,'resets_at':'2026-10-03T12:00:00Z'},
+            'cedar_ember':{'eligible':True,'at_limit':False,'next_grant_id':'launch','claim_note':'MUST-NOT-PERSIST','grants':[
+                {'id':'launch','label':' Launch\n bonus ','type':'weekly','resets_total':3,'resets_left':2,'usable_now':True,
+                 'use_requires_limit':False,'ends_at':'2026-10-02T14:59:00+07:00','internal':'MUST-NOT-PERSIST'},
+                {'id':'fable','type':'weekly','gives_back_weekly':True,'resets_total':1,'resets_left':1},
+                {'id':'spent','type':'session','resets_total':1,'resets_left':0,'ends_at':'2026-10-09T00:00:00Z'}]}}}
+        self.poller.get(usage_payload(self.records[0],'claude'))
+        content = (Path(self.temporary.name)/'cache.json').read_text()
+        self.assertNotIn('MUST-NOT-PERSIST',content)
+        allowance = json.loads(content)['entries']['claude:safe-index']['good_reply']['body']['claude_reset_allowance']
+        self.assertEqual(allowance['remaining_count'],3)
+        self.assertEqual(allowance['tickets'],[
+            {'id':'launch','kind':'weekly','label':'Launch bonus','left':2,'total':3,'expires_at':'2026-10-02T07:59:00Z',
+             'usable_now':False,'needs_limit':False,'paused':False},
+            {'id':'fable','kind':'fable','label':None,'left':1,'total':1,'expires_at':None,
+             'usable_now':False,'needs_limit':True,'paused':False}])
+
+    def codex_poller(self, credits, listing):
+        record = {'provider':'codex','auth_index':'codex-index','chatgpt_account_id':'acct-1'}
+        calls = []
+        def request(key,path,payload=None):
+            calls.append(payload)
+            if payload['url'].endswith('/wham/rate-limit-reset-credits'):
+                return 200,listing
+            return 200,{'status_code':200,'body':{'rate_limit':{'primary_window':{
+                'used_percent':40,'limit_window_seconds':604800,'reset_at':self.now.timestamp()+900}},'rate_limit_reset_credits':credits}}
+        poller = Poller('INTERNAL-ONLY-KEY',Path(self.temporary.name)/'codex-snapshot.json',Path(self.temporary.name)/'codex-cache.json',
+                        clock=lambda:self.now,request=request,initial_grace_seconds=0)
+        _,reply = poller.get(usage_payload(record,'codex'))
+        return calls,reply['body']['rate_limit_reset_credits']
+
+    def test_codex_tickets_are_listed_with_their_expiry(self):
+        calls,credits = self.codex_poller({'available_count':2,'applicable_available_count':1},{'status_code':200,'body':{'available_count':2,'credits':[
+            {'id':'credit-7','reset_type':'codex_rate_limits','status':'available','granted_at':'2026-09-01T00:00:00Z',
+             'expires_at':'2026-10-20T00:00:00Z','title':'Full reset','description':'MUST-NOT-PERSIST'},
+            {'id':'credit-6','reset_type':'codex_rate_limits','status':'redeemed','granted_at':'2026-09-01T00:00:00Z','expires_at':None,'title':None}]}})
+        self.assertEqual([c['method'] for c in calls],['GET','GET'])
+        self.assertEqual(calls[1]['header'],calls[0]['header'])
+        self.assertEqual(credits['tickets'],[{'id':'credit-7','kind':'full','label':'Full reset','left':1,'total':1,'expires_at':'2026-10-20T00:00:00Z',
+            'usable_now':True,'needs_limit':False,'paused':False}])
+
+    def test_codex_without_tickets_makes_no_second_read(self):
+        calls,credits = self.codex_poller({'available_count':0,'applicable_available_count':0},None)
+        self.assertEqual(len(calls),1)
+        self.assertNotIn('tickets',credits)
+
+    def test_codex_count_survives_a_failed_listing(self):
+        for listing in ({'status_code':403,'body':{}},{'status_code':200,'body':'not json'},None):
+            _,credits = self.codex_poller({'available_count':2,'applicable_available_count':1},listing)
+            self.assertEqual(credits['available_count'],2)
+            self.assertNotIn('tickets',credits)
+            (Path(self.temporary.name)/'codex-cache.json').unlink()
+
     def test_cold_start_grace_prevents_upstream_requests_and_persists(self):
         calls = []
         def request(key,path,payload=None):

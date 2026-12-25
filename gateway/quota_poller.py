@@ -19,6 +19,7 @@ import copy
 from settings import PROXY_BASE
 
 BASE = PROXY_BASE + '/v8/management'
+TICKET_ID = re.compile(r'[A-Za-z0-9_.:-]{1,128}')
 MAX_BYTES = 1 << 20
 MAX_ACCOUNTS = 64
 INTERVAL = 600
@@ -27,6 +28,9 @@ CLAUDE_USAGE_URL = 'https://api.anthropic.com/api/oauth/usage'
 # spent outside the subscription, which skip_spend=1 leaves out.
 CLAUDE_RESET_USAGE_URL = CLAUDE_USAGE_URL + '?cedar_ember=1&skip_spend=1'
 CLAUDE_SCHEDULED_USAGE_URL = CLAUDE_USAGE_URL + '?cedar_ember=1'
+CODEX_USAGE_URL = 'https://chatgpt.com/backend-api/wham/usage'
+# Usage only counts Codex reset tickets. Their ids and expiry are listed here.
+CODEX_TICKETS_URL = 'https://chatgpt.com/backend-api/wham/rate-limit-reset-credits'
 
 
 def iso(value):
@@ -162,7 +166,7 @@ def usage_payload(record, provider):
         headers.update({'User-Agent':'claude-cli/2.1.287 (external, cli)',
                         'anthropic-beta':'oauth-2025-04-20'})
     else:
-        url = 'https://chatgpt.com/backend-api/wham/usage'
+        url = CODEX_USAGE_URL
         headers['User-Agent'] = 'codex-cli/0.159.2'
         account_id = record.get('chatgpt_account_id')
         if not account_id:
@@ -219,12 +223,45 @@ def write_private_json(path, value):
     os.replace(temporary,path)
 
 
+def ticket_label(value):
+    """The provider's display text on one line, or None when there is none."""
+    if not isinstance(value,str):
+        return None
+    return ' '.join(re.sub(r'[\x00-\x1f\x7f-\x9f]',' ',value).split())[:120] or None
+
+
+def claude_ticket_kind(grant):
+    if grant.get('gives_back_weekly') is True:
+        return 'fable'
+    return grant.get('type') if grant.get('type') in ('weekly','session','full') else None
+
+
+def codex_reset_tickets(reply, applicable, now):
+    """Tickets left on a Codex account, or None when the provider did not list them."""
+    if not isinstance(reply,dict) or reply.get('status_code',reply.get('statusCode')) != 200:
+        return None
+    body = reply.get('body')
+    try:
+        body = json.loads(body) if isinstance(body,str) else body
+    except ValueError:
+        return None
+    credits = body.get('credits') if isinstance(body,dict) else None
+    if not isinstance(credits,list):
+        return None
+    return [{'id':credit['id'],'kind':'full','label':ticket_label(credit.get('title')),'left':1,'total':1,
+             'expires_at':reset(credit.get('expires_at'),now),'usable_now':(number(applicable) or 0) > 0,
+             'needs_limit':False,'paused':False}
+            for credit in credits[:64] if isinstance(credit,dict) and credit.get('status') == 'available'
+            and isinstance(credit.get('id'),str) and TICKET_ID.fullmatch(credit['id'])]
+
+
 def safe_claude_reset_allowance(body, now=None):
-    """Count-only cedar_ember view; never retain grant IDs or spending metadata.
+    """Count and tickets from cedar_ember, without the rest of the block.
 
     Remaining is the sum used by the pinned upstream ClaudeResetGrants reader.
     Known usability gates mirror its selectResetGrant helper; cached status does
-    not promise that a reset can be spent, and no spending action is exposed.
+    not promise that a reset can be spent. Ticket ids are kept so the owner can
+    choose one: spending it still takes the account's own sign-in.
     """
     now = now or datetime.now(timezone.utc)
     block = body.get('cedar_ember')
@@ -249,7 +286,7 @@ def safe_claude_reset_allowance(body, now=None):
     try:
         at_limit=flag(block,'at_limit',None)
         cooldown=instant(block.get('cooldown_until'))
-        seen=set(); remaining=0; usable=False
+        seen=set(); remaining=0; tickets=[]
         for grant in grants:
             if not isinstance(grant,dict): return None
             identity=grant.get('id')
@@ -264,12 +301,16 @@ def safe_claude_reset_allowance(body, now=None):
             paused=flag(grant,'paused',False)
             usable_now=flag(grant,'usable_now',False)
             requires_limit=flag(grant,'use_requires_limit',True)
-            usable=usable or bool(block['eligible'] and left>0 and usable_now and not paused
-                and (not requires_limit or at_limit is True)
-                and (not starts or starts<=now) and (not ends or ends>now)
-                and (not cooldown or cooldown<=now))
-        return {'source':'cedar_ember','remaining_count':remaining,
-                'eligible':block['eligible'],'at_limit':at_limit,'usable_now':usable}
+            needs_limit=requires_limit and at_limit is not True
+            if left>0:
+                tickets.append({'id':identity,'kind':claude_ticket_kind(grant),'label':ticket_label(grant.get('label')),
+                    'left':left,'total':total,'expires_at':iso(ends) if ends else None,
+                    'usable_now':bool(block['eligible'] and usable_now and not paused and not needs_limit
+                        and (not starts or starts<=now) and (not ends or ends>now)
+                        and (not cooldown or cooldown<=now)),
+                    'needs_limit':needs_limit,'paused':paused})
+        return {'source':'cedar_ember','remaining_count':remaining,'eligible':block['eligible'],'at_limit':at_limit,
+                'usable_now':any(ticket['usable_now'] for ticket in tickets),'tickets':tickets}
     except (ValueError,TypeError,OverflowError):
         return None
 
@@ -421,7 +462,7 @@ class SharedQuotaCollector:
             now = self.clock()
             url = payload.get('url')
             provider = {CLAUDE_USAGE_URL:'claude',CLAUDE_SCHEDULED_USAGE_URL:'claude',
-                        'https://chatgpt.com/backend-api/wham/usage':'codex'}.get(url)
+                        CODEX_USAGE_URL:'codex'}.get(url)
             index = str(payload.get('authIndex',''))
             if not provider or not index or payload.get('method') != 'GET':
                 return 400,{'status_code':400,'body':{}}
@@ -463,13 +504,25 @@ class SharedQuotaCollector:
                 self.accounts[index] = {'provider':provider,'observed_at':iso(now),'windows':windows}
                 # Only quota response body is cached. Provider headers, client
                 # request headers and the existing server key are never persisted.
-                entry = {'good_reply':{'status_code':200,'body':safe_quota_body(provider,body,now)},'observed_at':iso(now),
+                safe = safe_quota_body(provider,body,now)
+                if provider == 'codex':
+                    self._list_codex_tickets(payload,safe.get('rate_limit_reset_credits'),now)
+                entry = {'good_reply':{'status_code':200,'body':safe},'observed_at':iso(now),
                          'http_status':200,'error_status':None,'failures':0,
                          'next_check_at':now.timestamp()+INTERVAL}
                 self.cache[cache_key] = entry
                 self.save()
                 return self._view(entry,now)
             return self._fail(cache_key,entry,status,reply,now)
+
+    def _list_codex_tickets(self, usage_request, credits, now):
+        """Add each ticket and its expiry to the count. Without a listing the count stands alone."""
+        if not isinstance(credits,dict) or (number(credits.get('available_count')) or 0) < 1:
+            return
+        status,reply = self.request(self.key,'/requests/api-call',dict(usage_request,url=CODEX_TICKETS_URL))
+        tickets = codex_reset_tickets(reply,credits.get('applicable_available_count'),now) if status == 200 else None
+        if tickets is not None:
+            credits['tickets'] = tickets
 
     def _fail(self, cache_key, entry, status, reply, now):
         failures = min(5,int(entry.get('failures',0))+1)

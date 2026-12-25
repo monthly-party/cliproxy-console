@@ -218,8 +218,11 @@ def validate_request(method, raw_path, body):
             raise ValueError('Invalid quota header values')
     elif method == 'POST' and route == '/reset-ticket' and not params:
         import re
-        if set(payload) != {'provider', 'authIndex'} or payload['provider'] not in {'claude', 'codex'}:
+        from quota_poller import TICKET_ID
+        if set(payload) != {'provider', 'authIndex', 'ticketId'} or payload['provider'] not in {'claude', 'codex'}:
             raise ValueError('Exact reset-ticket fields required')
+        if payload['ticketId'] is not None and not (isinstance(payload['ticketId'], str) and TICKET_ID.fullmatch(payload['ticketId'])):
+            raise ValueError('Invalid reset ticket')
         if not isinstance(payload['authIndex'], str) or not re.fullmatch(r'[a-zA-Z0-9_-]{1,256}', payload['authIndex']):
             raise ValueError('Invalid reset-ticket account')
     elif method == 'GET' and route == '/codex-fast-mode' and not params and not body:
@@ -324,7 +327,7 @@ class Gateway(BaseHTTPRequestHandler):
                     extras['usage_credits'] = body['claude_usage_credits']
                 credits = body.get('rate_limit_reset_credits')
                 if isinstance(credits, dict):
-                    extras['reset_credits'] = {k: credits.get(k) for k in ('available_count', 'applicable_available_count')}
+                    extras['reset_credits'] = {k: credits.get(k) for k in ('available_count', 'applicable_available_count', 'tickets')}
                 balance = body.get('credits')
                 if isinstance(balance, dict):
                     extras['credits'] = {k: balance.get(k) for k in ('has_credits', 'unlimited', 'overage_limit_reached', 'balance')}
@@ -350,7 +353,7 @@ class Gateway(BaseHTTPRequestHandler):
             if record is None:
                 self.reply(404, b'{"error":"account_unavailable"}')
                 return
-            result = self.tickets.spend(provider, record)
+            result = self.tickets.spend(provider, record, payload['ticketId'])
         except TicketError as error:
             self.reply(error.status, json.dumps({'error': error.code, 'detail': error.detail}).encode())
             return

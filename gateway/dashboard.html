@@ -284,7 +284,7 @@ main:focus { outline: none; }
   .who .email { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 }
 @container accounts (min-width: 1160px) {
-  .acct { grid-template-columns: 10px minmax(210px, 1.1fr) minmax(0, 2.5fr) 142px 100px auto; grid-template-areas: "swatch who windows use acts menu"; gap: 1.1rem; }
+  .acct { grid-template-columns: 10px minmax(210px, 1.1fr) minmax(0, 2.5fr) 142px 140px auto; grid-template-areas: "swatch who windows use acts menu"; gap: 1.1rem; }
   .who { display: grid; gap: 0.2rem; }
 }
 .chip { display: inline-flex; align-items: center; gap: 0.3rem; min-height: 19px; padding: 0 0.4rem; border-radius: 4px; font-size: 0.6875rem; font-weight: 650; border: 1px solid var(--rule-2); color: var(--ink-2); white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
@@ -325,7 +325,7 @@ button.chip:active { transform: scale(0.97); }
 @container win (max-width: 200px) { .win-val span { display: none; } }
 @container win (max-width: 160px) { .win-foot .extra { display: none !important; } }
 @container win (max-width: 150px) { .win--credits .win-flag { display: none; } }
-@container win (max-width: 125px) { .win-flag { display: none; } .win-foot .lead { display: none; } }
+@container win (max-width: 125px) { .win--credits .win-val b { font-size: 0.75rem; } .win-flag { display: none; } .win-foot .lead { display: none; } }
 
 .use { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.5rem; white-space: nowrap; }
 .use .big { display: flex; align-items: center; gap: 0.45rem; font-weight: 700; }
@@ -340,8 +340,11 @@ button.chip:active { transform: scale(0.97); }
   .use { display: grid; gap: 0.1rem; }
   .use .spark { display: block; }
   .use .sub { font-size: 0.6875rem; overflow: hidden; text-overflow: ellipsis; }
-  .acts { display: grid; gap: 0.35rem; justify-items: end; }
-  .acts .prio { order: -1; }
+  /* Activity beside the action, tickets and their expiry on the line below. */
+  .acts { display: grid; grid-template-columns: 1fr auto; align-items: center; justify-items: end; gap: 0.35rem 0.6rem; }
+  .acts .facts { display: contents; }
+  .acts .prio { grid-area: 1 / 2; }
+  .facts > :last-child { grid-area: 2 / 1 / auto / span 2; }
 }
 .prio {
   display: inline-flex; align-items: center; gap: 0.3rem; height: 26px; padding: 0 0.5rem; border-radius: 5px;
@@ -355,6 +358,10 @@ button.chip:active { transform: scale(0.97); }
 .prio--unblock { color: var(--ink); }
 @media (hover: hover) and (pointer: fine) { .prio:hover:not(:disabled) { color: var(--ink); border-color: var(--ink-3); } }
 .facts .ticket { border: 0; background: transparent; padding: 0 0.2rem; margin: 0 -0.2rem; border-radius: 4px; cursor: pointer; font: inherit; color: inherit; display: inline-flex; align-items: center; gap: 0.25rem; transition: transform 140ms var(--ease-out), background-color 140ms ease; }
+.facts .ends { font-size: 0.75rem; color: var(--ink-3); white-space: nowrap; }
+.facts .ends i { display: none; font-style: normal; }
+@container accounts (min-width: 760px) { .facts .ends i { display: inline; } }
+.facts .ends.tone-warn { color: var(--warn); font-weight: 650; }
 .facts .ticket:active { transform: scale(0.96); }
 @media (hover: hover) and (pointer: fine) { .facts .ticket:hover { background: var(--signal-dim); color: var(--signal); } }
 @media (pointer: coarse) {
@@ -411,6 +418,9 @@ button.chip:active { transform: scale(0.97); }
 .cards > li:first-child { border-top: 0; }
 .card-top { display: flex; align-items: center; gap: 0.5rem; min-width: 0; }
 .card-top .name { font-weight: 650; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* On a request the account comes first and wraps whole: the client, which its logo also names, gives way. */
+.card-top--request .name { white-space: normal; overflow: visible; overflow-wrap: anywhere; }
+.card-top--request .client { flex: 1 1 0; min-width: 1.2rem; font-size: 0.8125rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .card-top .end { margin-left: auto; display: flex; align-items: center; gap: 0.5rem; flex: none; }
 .card-sub { display: flex; flex-wrap: wrap; gap: 0.15rem 0.9rem; font-size: 0.75rem; color: var(--ink-3); }
 .card-sub b { color: var(--ink-2); font-weight: 650; }
@@ -481,6 +491,21 @@ dialog:not([open]) { opacity: 0; transform: scale(0.98); transition-duration: 14
 .dlg-head h2 { margin: 0; font-size: 1rem; margin-right: auto; }
 .dlg-body { overflow-wrap: anywhere; padding: 0.4rem 1.1rem 0.4rem; display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.8rem; font-size: 0.875rem; color: var(--ink-2); }
 .dlg-foot { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.5rem; padding: 0.9rem 1.1rem 1.1rem; }
+.tickets { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.4rem; min-width: 0; margin: 0; padding: 0; border: 0; }
+.tickets legend { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 0.75rem; width: 100%; padding: 0 0 0.4rem; font-size: 0.8125rem; font-weight: 650; color: var(--ink); }
+.tickets legend span { font-weight: 400; color: var(--ink-3); }
+.ticket-option { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: start; gap: 0.1rem 0.65rem; padding: 0.6rem 0.7rem; border: 1px solid var(--rule-2); border-radius: 6px;
+  cursor: pointer; font-size: 0.75rem; line-height: 1.4; color: var(--ink-3); transition: border-color 140ms ease, background-color 140ms ease; }
+.ticket-option input { grid-row: 1 / span 2; width: 16px; height: 16px; margin: 0.1rem 0 0; accent-color: var(--signal); }
+.ticket-option b { font-size: 0.875rem; font-weight: 650; color: var(--ink); }
+.ticket-option .when { text-align: right; }
+.ticket-option .when b { font-variant-numeric: tabular-nums; }
+.ticket-option .when.tone-warn b { color: var(--warn); }
+.ticket-option:has(:checked) { border-color: var(--signal); background: var(--signal-dim); }
+.ticket-option:has(:focus-visible) { outline: 2px solid var(--signal); outline-offset: 2px; }
+.ticket-option input:focus-visible { outline: none; }
+.tickets:disabled .ticket-option { cursor: default; opacity: 0.6; }
+@media (hover: hover) and (pointer: fine) { .tickets:enabled .ticket-option:not(:has(:checked)):hover { background: var(--hover); } }
 .steps { margin: 0; padding: 0; list-style: none; display: grid; gap: 0.8rem; counter-reset: step; }
 .steps li { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 0.65rem; counter-increment: step; }
 .steps li::before { content: counter(step); display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--surface-3); color: var(--ink-2); font-size: 0.75rem; font-weight: 700; }
@@ -553,6 +578,8 @@ dialog:not([open]) { opacity: 0; transform: scale(0.98); transition-duration: 14
   dialog { width: calc(100vw - 1.5rem); }
   .toasts { left: 0.75rem; right: 0.75rem; bottom: calc(var(--tabbar) + env(safe-area-inset-bottom) + 0.6rem); justify-items: stretch; }
   .toast { max-width: none; }
+  .ticket-option { grid-template-columns: auto minmax(0, 1fr); }
+  .ticket-option .when { grid-column: 2; text-align: left; }
 }
 /* A problem in words outranks the name of the app. */
 @media (max-width: 480px) { .masthead:has(#pulse-text:not([hidden])) .brand-name { display: none; } }
@@ -669,8 +696,9 @@ dialog:not([open]) { opacity: 0; transform: scale(0.98); transition-duration: 14
   <div class="dlg-head"><svg class="prov" id="reset-icon"><use href="#i-claude"/></svg><h2 id="reset-title">Use a reset ticket?</h2></div>
   <div class="dlg-body">
     <dl class="kv" id="reset-facts"></dl>
+    <fieldset class="tickets" id="reset-tickets"></fieldset>
     <div class="note" id="reset-note" hidden></div>
-    <p style="margin:0">A used ticket can't be given back. The proxy checks with the provider first and stops if no ticket applies right now.</p>
+    <p style="margin:0">A used ticket can't be given back. The proxy checks with the provider first and stops if this ticket doesn't apply right now.</p>
   </div>
   <div class="dlg-foot">
     <button class="btn" data-close>Cancel</button>
@@ -1449,18 +1477,6 @@ function accountRow(a, colors, columns, widest) {
 
   const act = a.activity;
   const reqs10 = act ? act.completed_in_current_window : null;
-  const allowance = a.q?.extras?.claude_reset_allowance;
-  const credits = a.q?.extras?.reset_credits;
-  let resetFact = '';
-  if (a.provider === 'claude') {
-    resetFact = allowance
-      ? `<${allowance.remaining_count > 0 ? `button class="ticket" data-ticket="${esc(a.auth_index)}" aria-label="Use a reset ticket for ${esc(displayName(a))}"` : 'span'} ${tipAttr(`<b>${allowance.remaining_count} reported Claude resets remaining.</b><br>Eligible: ${allowance.eligible ? 'Yes' : 'No'} · Usable now: ${allowance.usable_now ? 'Yes' : 'No'}${allowance.at_limit != null ? ' · At limit: ' + (allowance.at_limit ? 'Yes' : 'No') : ''}<hr>From the cached snapshot.${allowance.remaining_count > 0 ? ' Click to use one.' : ''}`)}>${icon('ticket', 'icon icon--sm')}${allowance.remaining_count}</${allowance.remaining_count > 0 ? 'button' : 'span'}>`
-      : `<span data-tip="Claude reset allowance unknown in this snapshot.">${icon('ticket', 'icon icon--sm')}–</span>`;
-  } else {
-    resetFact = credits
-      ? `<${credits.available_count > 0 ? `button class="ticket" data-ticket="${esc(a.auth_index)}" aria-label="Use a reset ticket for ${esc(displayName(a))}"` : 'span'} ${tipAttr(`<b>${esc(credits.available_count)} reset tickets available.</b><br>Applicable now: ${esc(credits.applicable_available_count ?? 'unknown')}.${credits.available_count > 0 ? '<hr>Click to use one.' : ''}`)}>${icon('ticket', 'icon icon--sm')}${esc(credits.available_count)}</${credits.available_count > 0 ? 'button' : 'span'}>`
-      : `<span data-tip="Reset-ticket count unavailable from the quota response.">${icon('ticket', 'icon icon--sm')}–</span>`;
-  }
   const actTip = act ? `<b>${act.completed_in_current_window} completed</b> in the current 10-minute window<br>Lifetime attempts: ${full(act.success)} successful · ${full(act.failed)} failed<hr>Completed requests, not in-flight.` : 'Completed activity unavailable';
 
   const tokens24 = a.u?.total || 0, tokens7 = a.w?.total || 0;
@@ -1495,7 +1511,7 @@ function accountRow(a, colors, columns, widest) {
       <div class="use" ${tipAttr(`<b>${full(tokens24)}</b> tokens in 24h · <b>${full(tokens7)}</b> in 7 days<br>API estimate <b>${money(a.u?.cost || 0)}</b> in 24h · <b>${money(a.w?.cost || 0)}</b> in 7 days${a.u ? `<br>${count(a.u.requests, 'request')} · ${count(a.u.sessions, 'session')}${a.u.latency_p50_ms ? ' · p50 ' + ms(a.u.latency_p50_ms) : ''}${a.u.tps_p50 ? ' · ' + tps(a.u.tps_p50) + ' tok/s' : ''}` : ''}${lastUsed(a) ? '<br>Last request ' + esc(stamp(lastUsed(a))) : ''}`)}>
         <span class="big">${compact(tokens24)}${sparkline(spark, colors[a.auth_index], 56, 18)}</span>
         <span class="sub"><b>${moneyShort(a.u?.cost || 0)}</b><span class="week"> · ${compact(tokens7)} wk</span>${lastUsed(a) ? ' · ' + esc(ago(lastUsed(a))) : ''}</span></div>
-      <div class="acts"><div class="facts"><span ${tipAttr(actTip)}>${icon('bolt', 'icon icon--sm')}${reqs10 == null ? '–' : compact(reqs10)}</span>${resetFact}</div>${action}</div>
+      <div class="acts"><div class="facts"><span ${tipAttr(actTip)}>${icon('bolt', 'icon icon--sm')}${reqs10 == null ? '–' : compact(reqs10)}</span>${ticketFact(a)}</div>${action}</div>
     </div>
     <button class="btn btn--icon btn--ghost" data-actions="${esc(a.auth_index)}" ${changingBlock ? 'disabled' : ''} aria-haspopup="menu" aria-expanded="false" aria-label="Actions for ${esc(displayName(a))}">${icon('dots')}</button>
   </article>`;
@@ -1848,7 +1864,7 @@ function requestTable(data, colors) {
 function requestCards(data, colors) {
   // One request per row: who and when, the model, then tokens, cost and timing.
   return `<ul class="cards">${data.requests.map((q) => `<li data-key="${q.id}">
-    <div class="card-top"><span class="swatch" style="background:${colors[q.auth_index]}"></span><span class="name">${esc(shortName(q.auth_index))}</span><span class="muted" style="font-size:0.8125rem;white-space:nowrap">${clientLogo(q.client)}${esc(q.client)}</span>
+    <div class="card-top card-top--request"><span class="swatch" style="background:${colors[q.auth_index]}"></span><span class="name">${esc(shortName(q.auth_index))}</span><span class="muted client">${clientLogo(q.client)}${esc(q.client)}</span>
       <span class="end">${requestStatus(q)}<span class="muted" style="font-size:0.75rem" data-tip="${esc(new Date(q.ts * 1000).toLocaleString())}">${esc(clock(q.ts * 1000))}</span></span></div>
     <div class="card-model">${modelLogo(q.model)}${esc(q.model)}${q.reasoning_effort ? ` · ${esc(q.reasoning_effort)}` : ''}${q.response_model && q.response_model !== q.model ? ` → ${esc(q.response_model)}` : ''}</div>
     <div class="card-sub"><span><b>${compact(q.total)}</b> tok</span><span>${compact(q.cache_read + q.cache_write)} cache · ${compact(q.output)} out</span><span><b>${requestCost(q)}</b></span><span>${ms(q.latency_ms)}${q.tps != null ? ` · ${tps(q.tps)} tok/s` : ''}</span></div>
@@ -2159,6 +2175,7 @@ const RESET_ERRORS = {
   not_usable_now: 'Not used. Claude reports the ticket can\'t be used right now.',
   not_applicable: 'Not used. OpenAI reports no ticket applies to this account right now.',
   no_ticket: 'Not used. The provider reports no tickets left.',
+  ticket_gone: 'Not used. That ticket is no longer on this account. Close this and choose again.',
   ineligible: 'Not used. The provider says this account is not eligible for resets.',
   paused: 'Not used. The provider has paused this account\'s tickets.',
   recently_used: 'A ticket was just used on this account. Wait two minutes before trying again.',
@@ -2170,53 +2187,113 @@ const RESET_ERRORS = {
   provider_unreachable: 'The provider could not be reached. Nothing was spent.',
   account_unavailable: 'This account is no longer on the proxy.',
 };
-const CLAUDE_OUTCOMES = {
+const RESET_OUTCOMES = {
   already_used: 'The provider says this ticket was already used.', not_limited: 'The provider says the account is not limited, so nothing was reset.',
   cooldown: 'The provider says resets are cooling down for this account.', ineligible: 'The provider says this account is not eligible.',
   unavailable: 'The provider says resets are unavailable right now.',
 };
+const TICKET_NAMES = { weekly: 'Weekly reset', session: '5-hour reset', full: 'Full reset', fable: 'Fable reset' };
+const TICKET_EXPIRES_SOON = 86400000;
+const ticketName = (t) => TICKET_NAMES[t.kind] || t.label || 'Reset ticket';
+const ticketSource = (a) => (a?.provider === 'claude' ? a.q?.extras?.claude_reset_allowance : a?.q?.extras?.reset_credits);
+const ticketTone = (t) => (t.expires && t.expires - Date.now() < TICKET_EXPIRES_SOON ? 'tone-warn' : '');
+function listedTickets(a) {
+  return (ticketSource(a)?.tickets || []).map((t) => ({ ...t, expires: parseTime(t.expires_at) }));
+}
+// The tickets still valid, the next to expire first. Empty when the last check did not list any.
+function ticketsOf(a) {
+  return listedTickets(a).filter((t) => !t.expires || t.expires > Date.now()).sort((x, y) => (x.expires ?? Infinity) - (y.expires ?? Infinity));
+}
+// Null when the last check said nothing about tickets.
 function ticketCount(a) {
-  if (!a) return 0;
-  return a.provider === 'claude' ? (a.q?.extras?.claude_reset_allowance?.remaining_count || 0) : (a.q?.extras?.reset_credits?.available_count || 0);
+  const source = ticketSource(a), reported = a?.provider === 'claude' ? source?.remaining_count : source?.available_count;
+  if (reported == null) return null;
+  // One can expire between two checks. The provider may list fewer than it counts, so take those off its count.
+  const expired = listedTickets(a).filter((t) => t.expires && t.expires <= Date.now()).reduce((n, t) => n + t.left, 0);
+  return Math.max(0, reported - expired);
+}
+// "2h 51m", then whole days: the exact time is always next to it or in the tooltip.
+const ticketTimeLeft = (t) => (t.expires - Date.now() >= 2 * 86400000 ? Math.floor((t.expires - Date.now()) / 86400000) + 'd' : duration(t.expires - Date.now()));
+function ticketExpiry(t) {
+  if (!t.expires) return 'No expiry date';
+  const day = new Date(t.expires).toDateString();
+  if (day === new Date().toDateString()) return 'today, ' + clock(t.expires);
+  if (day === new Date(Date.now() + 86400000).toDateString()) return 'tomorrow, ' + clock(t.expires);
+  return stamp(t.expires);
+}
+function ticketLimits(t) {
+  if (t.paused) return 'Paused by the provider';
+  if (t.needs_limit) return 'Works once the account hits its limit';
+  if (!t.usable_now) return 'Not usable right now';
+  return '';
+}
+function ticketFact(a) {
+  const left = ticketCount(a);
+  if (left == null) return `<span data-tip="Reset tickets are not known yet.">${icon('ticket', 'icon icon--sm')}–</span>`;
+  if (!left) return `<span data-tip="No reset tickets.">${icon('ticket', 'icon icon--sm')}0</span>`;
+  const tickets = ticketsOf(a), next = tickets.find((t) => t.expires);
+  const rows = tickets.map((t) => `<div class="row"><span>${esc(ticketName(t))}${t.left > 1 ? ' × ' + t.left : ''}</span><span>${esc(t.expires ? ticketExpiry(t) : 'no expiry date')}</span></div>`).join('');
+  const help = `<b>${count(left, 'reset ticket')}</b>${rows ? ' · expiry' + rows : '<br>The next check lists them with their expiry.'}<hr>Click to choose one.`;
+  return `<button class="ticket" data-ticket="${esc(a.auth_index)}" aria-label="Use a reset ticket for ${esc(displayName(a))}${next ? '. Next one expires ' + esc(ticketExpiry(next)) : ''}" ${tipAttr(help)}>${icon('ticket', 'icon icon--sm')}${left}${next ? `<span class="ends ${ticketTone(next)}"><i>ends in</i>${esc(ticketTimeLeft(next))}</span>` : ''}</button>`;
 }
 let resetting = null;
+function ticketOption(t, chosen) {
+  const about = [t.label !== ticketName(t) && t.label, t.total > 1 && `${t.left} of ${t.total} left`, ticketLimits(t)].filter(Boolean).join(' · ');
+  return `<label class="ticket-option"><input type="radio" name="reset-ticket" value="${esc(t.id)}" ${t === chosen ? 'checked' : ''}>
+    <span><b>${esc(ticketName(t))}</b>${about ? '<br>' + esc(about) : ''}</span>
+    <span class="when ${ticketTone(t)}">${t.expires ? `<b>${esc(ticketTimeLeft(t))} left</b><br>Expires ${esc(ticketExpiry(t))}` : 'No expiry date'}</span></label>`;
+}
 function askReset(index) {
   const a = accounts().find((x) => x.auth_index === index);
-  if (!a || ticketCount(a) < 1) return;
-  resetting = a;
-  const allowance = a.q?.extras?.claude_reset_allowance, credits = a.q?.extras?.reset_credits;
-  const usable = a.provider === 'claude' ? allowance?.usable_now === true : (credits?.applicable_available_count || 0) > 0;
-  const { weekly, five } = windowsOf(a);
+  if (!a || !ticketCount(a)) return;
+  const tickets = ticketsOf(a), { weekly, five } = windowsOf(a);
+  resetting = { account: a, tickets };
   $('#reset-icon use').setAttribute('href', '#i-' + a.provider);
   $('#reset-facts').innerHTML = `<dt>Account</dt><dd>${emailHTML(a.auth_index, 'this account', 'dialog')} · ${provName(a.provider)}</dd>
-    <dt>Tickets</dt><dd>${ticketCount(a)} left</dd>
-    <dt>Weekly left</dt><dd>${pct(remaining(weekly))}${five ? ` · 5h ${pct(remaining(five))}` : ''}</dd>
-    <dt>Usable now</dt><dd>${usable ? 'Yes' : 'No'} <span class="muted" style="font-weight:400">as of ${esc(ago(parseTime(a.q?.cache?.observed_at)))}</span></dd>`;
-  const note = $('#reset-note');
-  note.hidden = usable;
-  note.className = 'note';
-  note.textContent = usable ? '' : (a.provider === 'claude'
-    ? 'The last check says this ticket only applies once the account hits its limit. The proxy will check again and stop without spending if that is still true.'
-    : 'The last check says no ticket applies right now. The proxy will check again and stop without spending if that is still true.');
+    <dt>Weekly left</dt><dd>${pct(remaining(weekly))}${five ? ` · 5h ${pct(remaining(five))}` : ''}</dd>`;
+  // Start on the one that would be lost first, if it works right now.
+  const chosen = tickets.find((t) => t.usable_now) || tickets[0];
+  const list = $('#reset-tickets');
+  list.disabled = false;
+  list.hidden = !tickets.length;
+  list.innerHTML = `<legend>${tickets.length > 1 ? 'Choose a ticket' : 'Ticket'} <span>checked ${esc(ago(parseTime(a.q?.cache?.observed_at)))}</span></legend>${tickets.map((t) => ticketOption(t, chosen)).join('')}`;
   $('#reset-label').textContent = 'Hold to use 1 ticket';
   $('#reset-confirm').disabled = false;
+  showTicketNote();
   $('#dlg-reset').showModal();
 }
+const chosenTicket = () => resetting.tickets.find((t) => t.id === $('#reset-tickets input:checked')?.value) || null;
+function ticketNote(t) {
+  // The count can come without a list: the provider then chooses.
+  if (!t) return 'The last check counted tickets but did not list them, so the provider picks the next one. Their expiry times come with the next check.';
+  if (t.usable_now) return '';
+  if (t.needs_limit) return 'This ticket only applies once the account hits its limit. The proxy will check again and stop without spending if that is still true.';
+  return 'The last check says this ticket can\'t be used right now. The proxy will check again and stop without spending if that is still true.';
+}
+function showTicketNote() {
+  const note = $('#reset-note'), text = ticketNote(chosenTicket());
+  note.className = 'note';
+  note.hidden = !text;
+  note.textContent = text;
+}
+$('#reset-tickets').addEventListener('change', showTicketNote);
 async function useReset() {
-  const a = resetting, btn = $('#reset-confirm');
+  const { account: a } = resetting, ticket = chosenTicket(), btn = $('#reset-confirm');
   btn.disabled = true; delete btn.dataset.holding;
+  $('#reset-tickets').disabled = true;
   $('#reset-label').textContent = 'Checking with provider…';
   try {
-    const r = await api('/reset-ticket', { method: 'POST', body: { provider: a.provider, authIndex: a.auth_index } });
+    const r = await api('/reset-ticket', { method: 'POST', body: { provider: a.provider, authIndex: a.auth_index, ticketId: ticket?.id ?? null } });
     $('#dlg-reset').close();
-    if (r.spent) toast(`Reset used on ${displayName(a)}.${r.resets_left != null ? ` ${r.resets_left} left.` : ''} Quota refreshes in a few seconds.`);
-    else toast(`${CLAUDE_OUTCOMES[r.result] || 'The provider did not reset this account.'} No ticket was spent.`, 'warn');
+    if (r.spent) toast(`${ticket ? ticketName(ticket) : 'Reset'} used on ${displayName(a)}. ${count(ticketCount(a) - 1, 'ticket')} left. Quota refreshes in a few seconds.`);
+    else toast(`${RESET_OUTCOMES[r.result] || 'The provider did not reset this account.'} No ticket was spent.`, 'warn');
     setTimeout(() => loadAccounts().then(render), 7000);
   } catch (e) {
     const note = $('#reset-note');
     note.hidden = false; note.className = 'note note--alarm';
     note.textContent = RESET_ERRORS[e.code] || 'The reset could not be confirmed. Check usage before trying again.';
     $('#reset-label').textContent = 'Hold to use 1 ticket';
+    $('#reset-tickets').disabled = false;
     btn.disabled = ['recently_used', 'in_progress', 'no_ticket', 'account_unavailable'].includes(e.code);
   }
 }
@@ -2378,7 +2455,11 @@ dlgAdd.querySelector('[data-close]').addEventListener('click', cancelAdd);
 document.querySelectorAll('dialog').forEach((d) => {
   d.addEventListener('close', () => { if (state.dirty) render(); });
   d.querySelectorAll('[data-close]').forEach((b) => { if (d !== dlgAdd) b.addEventListener('click', () => d.close()); });
-  d.addEventListener('click', (e) => { if (e.target === d && d !== dlgAdd) d.close(); });
+  // Only a press that starts on the backdrop closes: after a refused hold the dialog has grown,
+  // so letting go of the button can land outside it.
+  let pressed = null;
+  d.addEventListener('pointerdown', (e) => { pressed = e.target; });
+  d.addEventListener('click', (e) => { if (e.target === d && pressed === d && d !== dlgAdd) d.close(); });
 });
 
 /* ------------------------------------------------------------------ privacy */
@@ -2444,7 +2525,7 @@ document.addEventListener('click', (e) => {
       { label: 'Check usage', icon: 'refresh', run: () => checkUsage(index) },
       { label: 'Sign in again…', icon: 'ext', run: () => startRelogin(index) },
       { label: 'View requests', icon: 'list', run: () => { state.reqFilter = { account: index, failed: '', model: '' }; state.requests = null; location.hash = '#/requests'; } },
-      { label: 'Use reset ticket…', icon: 'ticket', disabled: ticketCount(account) < 1, run: () => askReset(index) },
+      { label: 'Use reset ticket…', icon: 'ticket', disabled: !ticketCount(account), run: () => askReset(index) },
       '-',
       account.disabled ? unblockAction : blockAction,
       { label: 'Remove from proxy', icon: 'trash', danger: true, run: () => askRemove(index) },

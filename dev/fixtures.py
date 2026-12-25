@@ -25,14 +25,20 @@ def account(provider, email, **options):
     return {'provider': provider, 'email': email, 'left': {}, 'resets': 60, 'status': 'active', 'tokens': 0, 'cost': 0.0, **options}
 
 
+def ticket(kind, hours, left=1, total=1, **options):
+    """One reset ticket that expires in `hours`; None for no expiry date."""
+    return {'kind': kind, 'hours': hours, 'left': left, 'total': total, 'label': None, 'usable_now': True, 'needs_limit': False, 'paused': False, **options}
+
+
 def demo():
     return [
         account('claude', 'maya.chen@example.com', left={'weekly': 35, 'fable': 75}, resets=71, tokens=1.1e9, cost=604, sessions=5,
-                tickets=1, priority=True, credits=OFF),
-        account('claude', 'ops@example.org', left={'weekly': 89, 'fable': 100}, resets=32, tokens=0, credits=OFF, tickets=1, routing='quota-eligible'),
+                tickets=[ticket('weekly', 2.9)], priority=True, credits=OFF),
+        account('claude', 'ops@example.org', left={'weekly': 89, 'fable': 100}, resets=32, tokens=0, credits=OFF, tickets=[ticket('weekly', 19 * 24, label='Holiday bonus')], routing='quota-eligible'),
         account('claude', 'sam.ortiz@example.com', left={'weekly': 14, 'fable': 95}, resets=-20, status='error', error='sign_in', stale=429,
                 checked=6 * DAY, tokens=0, credits=OFF, routing='quota-blocked', reason='known_unavailable'),
-        account('claude', 'studio@example.com', left={'weekly': 7, 'fable': 98}, resets=17.3, tokens=9.4e8, cost=431, tickets=2, routing='quota-candidate',
+        account('claude', 'studio@example.com', left={'weekly': 7, 'fable': 98}, resets=17.3, tokens=9.4e8, cost=431,
+                tickets=[ticket('session', 24 * 9.5, needs_limit=True, usable_now=False), ticket('weekly', 2.9, label='Holiday bonus')], routing='quota-candidate',
                 credits={'enabled': True, 'used': 12.4, 'limit': 50.0, 'balance': 37.6, 'currency': 'USD', 'limit_reached': False}),
         account('codex', 'maya.chen@example.com', left={'weekly': 95}, resets=159, tokens=1.05e9, cost=591, live=1, plan='pro', routing='quota-candidate',
                 credits={'has_credits': False, 'unlimited': False, 'balance': '0'}),
@@ -42,19 +48,21 @@ def demo():
 def worst():
     return [
         account('claude', 'bartholomew.fitzgerald@northwind-industries-holdings.example.com', left={'weekly': 3.4, 'five': 0, 'fable': 100}, resets=166.9,
-                tokens=1.284e12, cost=1234567.89, live=12, sessions=1284, stale=503, checked=40 * DAY, tickets=12, routing='quota-candidate', plan='max_20x_enterprise_annual',
+                tokens=1.284e12, cost=1234567.89, live=12, sessions=1284, stale=503, checked=40 * DAY, routing='quota-candidate', plan='max_20x_enterprise_annual',
+                tickets=[ticket('fable', 23.99, label='Thank you for being an early member of the extended context preview programme'), ticket(None, 0.02, label='Launch'),
+                         ticket('weekly', 24 * 364, left=9, total=12), ticket('full', None, paused=True, usable_now=False), ticket('session', 30, needs_limit=True, usable_now=False)],
                 credits={'enabled': True, 'used': 12345.67, 'limit': 20000.0, 'balance': 1284567.5, 'currency': 'USD', 'limit_reached': False}),
         account('claude', 'a@b.test', status='error', error='sign_in', left={}, tokens=0, routing='quota-blocked', reason='known_unavailable'),
         account('claude', 'first.last+billing-notifications@example.com', status='error', error='rate_limit', left={'weekly': 0, 'five': 62, 'fable': 0}, resets=9.5,
                 tokens=7.2e9, cost=0.004, routing='quota-blocked', reason='weekly_exhausted',
                 credits={'enabled': True, 'used': 50.0, 'limit': 50.0, 'balance': 0.0, 'currency': 'USD', 'limit_reached': True}),
-        account('claude', 'ops@sub.department.region.example.test', disabled=True, left={'weekly': 41, 'fable': 12}, resets=0.02, tokens=8.8e6, cost=3.1, tickets=1, credits=OFF),
+        account('claude', 'ops@sub.department.region.example.test', disabled=True, left={'weekly': 41, 'fable': 12}, resets=0.02, tokens=8.8e6, cost=3.1, tickets=[ticket('weekly', -0.1)], credits=OFF),
         account('claude', None, status='refreshing', left={'weekly': 100}, resets=None, tokens=1, cost=0.0, routing='unknown', reason='quota_reset_unknown',
                 credits={'enabled': True, 'used': 0.0, 'limit': None, 'balance': None, 'currency': 'USD', 'limit_reached': False}),
         account('claude', 'nam.đặng.thị.ngọc.hân@example.test', left={'weekly': 15, 'fable': 39.6}, resets=100, tokens=5.5e8, cost=99.995, unavailable=True, priority=True,
                 credits={'enabled': True, 'used': 184500.0, 'limit': 200000.0, 'balance': None, 'currency': 'JPY', 'limit_reached': False}),
         account('codex', 'bartholomew.fitzgerald@northwind-industries-holdings.example.com', left={'weekly': 0.4, 'five': 88}, resets=3, tokens=4.4e11, cost=98765.4, live=1, sessions=1,
-                plan='enterprise', routing='quota-eligible', tickets=1, credits={'has_credits': True, 'unlimited': False, 'overage_limit_reached': True, 'balance': '1284567.25'}),
+                plan='enterprise', routing='quota-eligible', unlisted=3, credits={'has_credits': True, 'unlimited': False, 'overage_limit_reached': True, 'balance': '1284567.25'}),
         account('codex', '王秀英@例子.测试', left={'weekly': 55}, resets=40, tokens=3e6, cost=1.2, plan='pro', routing='quota-eligible',
                 credits={'has_credits': True, 'unlimited': True, 'balance': None}),
         account('codex', 'j@example.test', disabled=True, left={'weekly': 72, 'five': 100}, resets=90, tokens=0, plan='plus',
@@ -64,7 +72,7 @@ def worst():
 
 
 def one():
-    return [account('claude', 'jo@example.com', left={'weekly': 1}, resets=1, tokens=1, cost=0.01, live=1, sessions=1, tickets=1, routing='quota-candidate',
+    return [account('claude', 'jo@example.com', left={'weekly': 1}, resets=1, tokens=1, cost=0.01, live=1, sessions=1, tickets=[ticket('weekly', 47)], routing='quota-candidate',
                     credits={'enabled': True, 'used': 1.0, 'limit': 1.0, 'balance': None, 'currency': 'USD', 'limit_reached': False})]
 
 
@@ -120,13 +128,17 @@ class Dataset:
                     window['reset_at'] = iso(self.now + (min(a['resets'], 4.9) if kind == 'five' else a['resets']) * HOUR)
                 windows.append(window)
             extras = {'plan_type': a.get('plan')}
-            tickets = a.get('tickets', 0)
+            tickets = [{**{k: v for k, v in t.items() if k != 'hours'}, 'id': f'ticket-{i}', 'expires_at': None if t['hours'] is None else iso(self.now + t['hours'] * HOUR)}
+                       for i, t in enumerate(a.get('tickets', [])) if t['left']]
+            left = a.get('unlisted') or sum(t['left'] for t in tickets)
+            usable = sum(t['usable_now'] for t in tickets)
+            listed = {} if a.get('unlisted') else {'tickets': tickets}
             if a['provider'] == 'claude':
-                extras['claude_reset_allowance'] = {'remaining_count': tickets, 'eligible': True, 'at_limit': False, 'usable_now': tickets > 0}
+                extras['claude_reset_allowance'] = {'remaining_count': left, 'eligible': True, 'at_limit': False, 'usable_now': usable > 0, **listed}
                 if a.get('credits'):
                     extras['usage_credits'] = a['credits']
             else:
-                extras['reset_credits'] = {'available_count': tickets, 'applicable_available_count': tickets}
+                extras['reset_credits'] = {'available_count': left, 'applicable_available_count': usable, **listed}
                 if a.get('credits'):
                     extras['credits'] = a['credits']
             observed = self.now - a.get('checked', 400) if a['left'] else None
@@ -235,6 +247,11 @@ class Dataset:
                 if a['index'] == body['authIndex']:
                     a['disabled'] = body['disabled']
             return 200, self.credentials()
+        if method == 'POST' and route == '/reset-ticket':
+            for a in self.accounts:
+                if a['index'] == body['authIndex'] and body['ticketId']:
+                    a['tickets'][int(body['ticketId'].split('-')[1])]['left'] -= 1
+            return 200, {'provider': body['provider'], 'result': 'reset', 'spent': True, 'resets_left': 0}
         if method != 'GET':
             return 503, {'error': 'preview_only'}
         reads = {'/credentials': self.credentials, '/dashboard/quota': self.quota, '/dashboard/live': self.live, '/proxy-versions': self.versions,

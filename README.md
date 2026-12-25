@@ -7,7 +7,8 @@ Code, Codex and other clients can keep working when one account runs low.
 What it shows and does:
 
 - **Quota per account**: weekly, 5-hour and model-scoped (e.g. Fable) windows from the
-  providers, reset countdowns, low/very-low warnings, reset tickets.
+  providers, reset countdowns, low/very-low warnings, reset tickets and when the
+  next one expires.
 - **Credits outside the subscription**: Claude usage credits (spent, monthly limit, prepaid
   balance) and Codex credits per account, with a total on the overview. Amounts come from the
   same scheduled usage read as the limits; accounts with credits turned off just say so.
@@ -26,7 +27,7 @@ What it shows and does:
   and tap for chart and figure details.
 - **Quota history**: weekly usage per account over time.
 - **Account actions**: add (OAuth sign-in), remove, set a priority account, check usage
-  now, use a reset ticket (hold to confirm, re-checked with the provider first), sign in
+  now, choose and use a reset ticket (hold to confirm, re-checked with the provider first), sign in
   again, block and unblock.
 - **Block an account**: it takes no new requests, not even from sessions already tied to it.
   Only routing stops: its limits, credits and usage history keep updating.
@@ -108,7 +109,7 @@ management routes, and never sends a token or the management key to the page.
 | `gateway/usage_ledger.py` | Drains the proxy usage queue into SQLite; usage, requests and quota-history queries |
 | `gateway/pricing.py` | List prices from LiteLLM (daily refresh, private on-disk copy) and the cost formula |
 | `gateway/live_activity.py` | Tails the proxy log for in-flight requests and sticky sessions |
-| `gateway/reset_tickets.py` | Spends one Claude or Codex reset ticket after a fresh provider check |
+| `gateway/reset_tickets.py` | Spends the chosen Claude or Codex reset ticket after a fresh provider check |
 | `gateway/dashboard.html` | The page |
 | `proxy/` | Build script, a loopback patch for the Claude OAuth callback, and the weekly-reset routing overlay |
 | `bin/` | `claude-proxy` / `codex-proxy` client wrappers, sign-in helpers, readiness probe |

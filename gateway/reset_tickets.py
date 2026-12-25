@@ -2,13 +2,15 @@
 
 Every spend re-reads the provider first and refuses unless a ticket applies right
 now, so a stale dashboard can never burn a ticket the provider would not honour.
+The owner chooses the ticket. A chosen ticket that is gone is refused, never swapped
+for another; only a page that has no ticket list yet leaves the choice to the provider.
 All provider calls go through the proxy's api-call with "$TOKEN$" substitution: this
 module never sees a token, and it never logs request or response bodies.
 
-Claude: GET usage?cedar_ember=1 -> next_grant_id, GET oauth/profile -> organization
+Claude: GET usage?cedar_ember=1 -> grants, GET oauth/profile -> organization
 uuid, POST /api/organizations/{org}/reset_rate_limits (as Claude Code's /limit-reset).
 Codex: GET wham/usage -> applicable reset credits, POST
-wham/rate-limit-reset-credits/consume (as the Codex CLI does).
+wham/rate-limit-reset-credits/consume with credit_id (as the Codex CLI does).
 """
 import json
 import re
@@ -16,14 +18,15 @@ import threading
 import time
 import uuid
 
-from quota_poller import CLAUDE_RESET_USAGE_URL, api
+from quota_poller import CLAUDE_RESET_USAGE_URL, CODEX_TICKETS_URL, CODEX_USAGE_URL, api
 
 CLAUDE_HEADERS = {'Authorization': 'Bearer $TOKEN$', 'Content-Type': 'application/json',
                   'User-Agent': 'claude-cli/2.1.287 (external, cli)', 'anthropic-beta': 'oauth-2025-04-20'}
-CODEX_USAGE_URL = 'https://chatgpt.com/backend-api/wham/usage'
-CODEX_CONSUME_URL = 'https://chatgpt.com/backend-api/wham/rate-limit-reset-credits/consume'
+CODEX_CONSUME_URL = CODEX_TICKETS_URL + '/consume'
 CLAUDE_PROFILE_URL = 'https://api.anthropic.com/api/oauth/profile'
 CLAUDE_RESULTS = {'reset', 'already_used', 'not_limited', 'cooldown', 'ineligible', 'unavailable'}
+# Codex answers 200 for all of these; only 'reset' used the ticket.
+CODEX_RESULTS = {'reset': 'reset', 'already_redeemed': 'already_used', 'nothing_to_reset': 'not_limited', 'no_credit': 'unavailable'}
 COOLDOWN_SECONDS = 120
 
 
@@ -68,7 +71,8 @@ class ResetTickets:
             raise TicketError(502, 'provider_unreachable')
         return upstream, body_of(reply)
 
-    def spend(self, provider, record):
+    def spend(self, provider, record, ticket_id):
+        """Spend the chosen ticket. ticket_id is None when the page had no list to choose from."""
         index = record['auth_index']
         with self.lock:
             if index in self.busy:
@@ -78,7 +82,7 @@ class ResetTickets:
                 raise TicketError(409, 'recently_used')
             self.busy.add(index)
         try:
-            result = self._claude(index) if provider == 'claude' else self._codex(index, record)
+            result = self._claude(index, ticket_id) if provider == 'claude' else self._codex(index, record, ticket_id)
             if result.get('spent'):
                 with self.lock:
                     self.last_spend[index] = self.clock()
@@ -87,16 +91,18 @@ class ResetTickets:
             with self.lock:
                 self.busy.discard(index)
 
-    def _claude(self, index):
+    def _claude(self, index, ticket_id):
         status, body = self.call(index, 'GET', CLAUDE_RESET_USAGE_URL, CLAUDE_HEADERS)
         block = (body or {}).get('cedar_ember') if status == 200 else None
         if not isinstance(block, dict):
             raise TicketError(502, 'status_unavailable')
         if block.get('eligible') is not True:
             raise TicketError(409, 'ineligible', short(block.get('ineligible_reason')))
-        grant_id = short(block.get('next_grant_id'), r'[a-z0-9_-]{1,40}')
+        grant_id = short(ticket_id or block.get('next_grant_id'), r'[a-z0-9_-]{1,40}')
         grants = [g for g in block.get('grants') or [] if isinstance(g, dict)]
         grant = next((g for g in grants if g.get('id') == grant_id), None)
+        if ticket_id and grant is None:
+            raise TicketError(409, 'ticket_gone')
         if not grant_id or grant is None or not isinstance(grant.get('resets_left'), int) or grant['resets_left'] < 1:
             raise TicketError(409, 'no_ticket')
         if grant.get('paused') is True:
@@ -123,7 +129,7 @@ class ResetTickets:
                 'cleared': [c for c in reply.get('cleared') or [] if short(c)][:16],
                 'weekly_resets_at': short(reply.get('weekly_resets_at'), r'[0-9T:.+Z-]{10,40}')}
 
-    def _codex(self, index, record):
+    def _codex(self, index, record, ticket_id):
         headers = {'Authorization': 'Bearer $TOKEN$', 'Content-Type': 'application/json', 'User-Agent': 'codex-cli/0.161.0'}
         account = short(record.get('chatgpt_account_id'), r'[A-Za-z0-9_-]{1,128}')
         if account:
@@ -137,10 +143,17 @@ class ResetTickets:
             raise TicketError(409, 'no_ticket')
         if not isinstance(applicable, int) or applicable < 1:
             raise TicketError(409, 'not_applicable')
-        status, reply = self.call(index, 'POST', CODEX_CONSUME_URL, headers, {'redeem_request_id': str(uuid.uuid4())})
+        order = {'redeem_request_id': str(uuid.uuid4())}
+        if ticket_id:
+            order['credit_id'] = ticket_id
+        status, reply = self.call(index, 'POST', CODEX_CONSUME_URL, headers, order)
         if status == 429:
             raise TicketError(429, 'rate_limited')
         if status >= 400:
             raise TicketError(502, 'provider_refused', status)
-        return {'provider': 'codex', 'result': 'reset', 'spent': True, 'reason': None,
-                'resets_left': available - 1, 'cleared': [], 'weekly_resets_at': None}
+        outcome = CODEX_RESULTS.get((reply or {}).get('code'))
+        if outcome is None:
+            raise TicketError(502, 'unconfirmed')
+        spent = outcome == 'reset'
+        return {'provider': 'codex', 'result': outcome, 'spent': spent, 'reason': None,
+                'resets_left': available - 1 if spent else available, 'cleared': [], 'weekly_resets_at': None}
