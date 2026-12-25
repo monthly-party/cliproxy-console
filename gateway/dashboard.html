@@ -21,7 +21,7 @@
   --bg: #0b0e13; --surface: #10141b; --surface-2: #161c25; --surface-3: #1d2530; --hover: #19212b;
   --ink: #e6edf5; --ink-2: #a3b2c3; --ink-3: #6f8399;
   --rule: #1f2833; --rule-2: #2e3a48;
-  --signal: #ffa94d; --signal-dim: rgba(255, 169, 77, 0.14);
+  --bar: #a9b4c1; --signal: #ffa94d; --signal-dim: rgba(255, 169, 77, 0.14);
   --alarm: #ff7b84; --alarm-dim: rgba(255, 123, 132, 0.14);
   --warn: #f5d061; --warn-dim: rgba(245, 208, 97, 0.14);
   --ok: #6fdc8c; --ok-dim: rgba(111, 220, 140, 0.13);
@@ -40,7 +40,7 @@
     --bg: #f3f5f8; --surface: #ffffff; --surface-2: #f2f5f9; --surface-3: #e7ecf2; --hover: #f0f4f8;
     --ink: #101820; --ink-2: #44525f; --ink-3: #66788a;
     --rule: #e1e7ee; --rule-2: #c7d1dc;
-    --signal: #b55a00; --signal-dim: rgba(181, 90, 0, 0.1);
+    --bar: #7d8a99; --signal: #b55a00; --signal-dim: rgba(181, 90, 0, 0.1);
     --alarm: #c42b3c; --alarm-dim: rgba(196, 43, 60, 0.09);
     --warn: #9a6b00; --warn-dim: rgba(154, 107, 0, 0.1);
     --ok: #237a3b; --ok-dim: rgba(35, 122, 59, 0.1);
@@ -211,15 +211,7 @@ main:focus { outline: none; }
 .info-dot { display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; color: var(--ink-3); cursor: help; }
 
 /* ------------------------------------------------------------------- accounts */
-.group + .group { border-top: 1px solid var(--rule); }
 .accounts { container: accounts / inline-size; }
-.group-head { display: flex; align-items: center; gap: 0.5rem 0.6rem; padding: 0.7rem 0.95rem; flex-wrap: wrap; }
-.group-head h2 { margin: 0; font-size: 0.9375rem; display: flex; align-items: center; gap: 0.5rem; }
-.group-head h2 span { font-weight: 500; font-size: 0.8125rem; }
-.group-head .btn { margin-left: auto; }
-.group-head .sum { display: flex; flex-wrap: wrap; gap: 0.2rem 1rem; order: 3; flex-basis: 100%; font-size: 0.8125rem; color: var(--ink-3); }
-.group-head .sum > span { white-space: nowrap; }
-.group-head .sum b { color: var(--ink); font-weight: 650; }
 .prov { width: 18px; height: 18px; flex: none; }
 .setting { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 0.2rem 0.75rem; align-items: center; padding: 0.4rem 0 0.2rem; }
 .setting .prov { grid-row: span 2; align-self: start; margin-top: 1px; }
@@ -232,11 +224,6 @@ main:focus { outline: none; }
 .setting .note { grid-column: 2 / -1; margin-top: 0.4rem; }
 .logo { width: 14px; height: 14px; flex: none; vertical-align: -2px; margin-right: 0.4rem; }
 
-.acct--live { box-shadow: inset 3px 0 0 var(--ok); }
-/* Pulses three times when the login breaks, then stays tinted: the banner keeps the alert up. */
-.acct--signin { position: relative; isolation: isolate; box-shadow: inset 3px 0 0 var(--alarm); }
-.acct--signin::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--alarm-dim); animation: signin 900ms var(--ease-in-out) 3; }
-@keyframes signin { 50% { opacity: 0.25; } }
 .signin-banner { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; padding: 0.6rem 0.8rem; border: 1px solid color-mix(in srgb, var(--alarm) 45%, transparent);
   border-radius: 6px; background: var(--alarm-dim); color: var(--alarm); font-size: 0.8125rem; }
 .signin-banner > span { flex: 1 1 14rem; min-width: 0; }
@@ -247,46 +234,78 @@ main:focus { outline: none; }
 .masked:active { transform: scale(0.98); }
 .masked[data-shown] { background: var(--warn-dim); }
 @media (hover: hover) and (pointer: fine) { .masked:not([data-shown]):hover { background: var(--rule-2); } }
-.who .email .masked { font-weight: 650; }
-.chip--live { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 35%, transparent); background: var(--ok-dim); }
-.chip--live { overflow: visible; }
-.chip--live .dot { width: 6px; height: 6px; }
-/* One account, three arrangements, chosen by the panel's own width:
-   narrow - identity, one line per limit, then use and actions;
-   medium - identity, use and actions on one line, limits across the full width below;
-   wide   - everything on one line. */
+/* An account is a picture first: the bar is what is left, the line across it the time until it resets.
+   Colour appears only when something is low. What it cost sits below as figures. */
 .acct {
-  display: grid; align-items: center; gap: 0.6rem 0.65rem; padding: 0.8rem 0.95rem; border-top: 1px solid var(--rule);
-  grid-template-columns: 10px minmax(0, 1fr) auto; grid-template-areas: "swatch who menu" "windows windows windows" "tail tail tail";
+  display: grid; align-items: start; gap: 0.6rem 0.7rem; padding: 0.9rem 0.95rem; border-top: 1px solid var(--rule);
+  grid-template: "prov who star menu" auto "gauge gauge gauge gauge" auto "ticket ticket ticket ticket" auto / 18px minmax(0, 1fr) auto auto;
   transition: background-color 120ms ease;
 }
 @media (hover: hover) and (pointer: fine) { .acct:hover { background: var(--hover); } }
 .swatch { width: 10px; height: 10px; border-radius: 3px; flex: none; }
-.acct > .swatch { grid-area: swatch; align-self: start; margin-top: 0.4rem; }
+.acct > .prov { grid-area: prov; margin-top: 3px; }
 .acct > .who { grid-area: who; }
-.acct > .windows { grid-area: windows; }
-.acct > .tail { grid-area: tail; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; }
-.acct > [data-actions] { grid-area: menu; align-self: start; margin: -0.25rem -0.4rem -0.25rem 0; }
-.acct--blocked > .swatch { background: transparent !important; border: 2px solid var(--ink-3); }
-.acct--blocked .email { color: var(--ink-2); }
-.who { min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.6rem; }
-.who .email { font-weight: 650; min-width: 0; max-width: 100%; overflow-wrap: anywhere; line-height: 1.35; }
-.who .meta { display: flex; align-items: center; gap: 0.3rem 0.4rem; font-size: 0.75rem; color: var(--ink-3); flex-wrap: wrap; min-width: 0; }
-@container accounts (min-width: 640px) {
-  .group-head .sum { order: 0; flex: 1 1 0; margin-left: 0.6rem; }
-  .group-head .btn { margin-left: 0; }
-  .acct { grid-template-columns: 10px minmax(0, 1fr) auto auto auto; grid-template-areas: "swatch who use acts menu" ". windows windows windows windows"; gap: 0.45rem 0.9rem; padding-block: 0.7rem; }
-  .acct > .swatch { align-self: center; margin-top: 0; }
-  .acct > .tail { display: contents; }
-  .acct .use { grid-area: use; }
-  .acct .acts { grid-area: acts; }
-  .acct > [data-actions] { align-self: center; margin: 0; }
-  .who .email { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.acct > .gauge { grid-area: gauge; }
+.acct > .ticket { grid-area: ticket; justify-self: start; margin-top: -0.3rem; }
+.acct > .prio { grid-area: star; margin-top: -2px; }
+.acct > [data-actions] { grid-area: menu; margin: -4px -0.4rem -4px 0; }
+.who { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: start; gap: 0.15rem; min-width: 0; }
+.who .email { font-weight: 650; max-width: 100%; line-height: 24px; overflow-wrap: anywhere; }
+.who .email .masked { font-weight: 650; }
+.state { display: flex; flex-wrap: wrap; align-items: center; gap: 0.1rem 0.5rem; font-size: 0.75rem; color: var(--ink-3); }
+.state-text { display: inline-flex; align-items: center; gap: 0.35rem; }
+.state .dot { width: 7px; height: 7px; }
+.text-btn { border: 0; background: transparent; margin: 0 0 0 -0.25rem; padding: 0 0.25rem; border-radius: 4px; color: var(--ink); font: inherit; font-weight: 650; text-decoration: underline; text-underline-offset: 0.2em; text-decoration-color: var(--ink-3); cursor: pointer; transition: transform 140ms var(--ease-out); }
+.text-btn:active { transform: scale(0.97); }
+.text-btn:disabled { opacity: 0.55; cursor: default; }
+
+.gauge { display: grid; grid-template-columns: minmax(0, 1fr) 4.75rem; align-items: center; gap: 0.4rem 0.8rem; min-width: 0; }
+.acct--blocked .bar { opacity: 0.5; }
+.acct--blocked .left:not(.left--slim) { color: var(--ink-3); }
+.bar { position: relative; height: 24px; border-radius: 7px; background: var(--surface-3); }
+.bar i { position: absolute; inset: 0; border-radius: inherit; background: var(--bar); transition: clip-path 240ms var(--ease-out); }
+.bar i.warn { background: var(--warn); }
+.bar i.alarm { background: var(--alarm); }
+.bar u { position: absolute; top: -4px; bottom: -4px; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--ink); box-shadow: 0 0 0 1.5px var(--surface); }
+.bar--slim { height: 8px; border-radius: 4px; }
+.bar--slim i { background: color-mix(in srgb, var(--bar) 65%, var(--surface-3)); }
+.bar--slim u { display: none; }
+.left { font-size: 1.25rem; font-weight: 700; letter-spacing: -0.02em; line-height: 24px; }
+.left--slim { font-size: 0.75rem; font-weight: 400; letter-spacing: 0; line-height: 1.2; color: var(--ink-3); white-space: nowrap; }
+.left--slim b { color: var(--ink-2); font-weight: 650; }
+.left--slim b.tone-alarm { color: var(--alarm); }
+.gate { grid-column: 1 / -1; display: flex; align-items: center; justify-content: center; gap: 0.45rem; height: 32px; border: 1px dashed color-mix(in srgb, var(--alarm) 60%, transparent); border-radius: 7px;
+  background: var(--alarm-dim); color: var(--alarm); font: inherit; font-size: 0.8125rem; font-weight: 650; cursor: pointer; transition: transform 140ms var(--ease-out); animation: signin 900ms var(--ease-in-out) 3; }
+.gate:active { transform: scale(0.99); }
+/* Pulses three times when the login breaks, then holds still: the banner keeps the alert up. */
+@keyframes signin { 50% { opacity: 0.45; } }
+.until { display: inline-flex; align-items: center; gap: 0.3rem; align-self: start; font-size: 0.8125rem; line-height: 1.4; color: var(--ink-2); white-space: nowrap; }
+.until .icon { color: var(--ink-3); }
+.stats { grid-column: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 0.2rem 1.1rem; font-size: 0.8125rem; line-height: 1.4; color: var(--ink-3); }
+.stat { display: inline-flex; align-items: center; gap: 0.35rem; white-space: nowrap; }
+.stat b { color: var(--ink); font-weight: 700; }
+.stat b.tone-alarm { color: var(--alarm); }
+.stat s { color: var(--ink-2); text-decoration: none; }
+.stat .spark { margin-right: 0.15rem; }
+@container accounts (min-width: 740px) {
+  .acct { grid-template: "prov who gauge ticket star menu" auto / 18px 10.5rem minmax(0, 1fr) 4.75rem 28px 28px; column-gap: 0.9rem; }
+  .acct > .ticket { justify-self: stretch; margin-top: 0; }
+  .accounts .search { flex: 0 1 240px; min-width: 8rem; }
+  .accounts .search input { width: 100%; }
+  .gauge { grid-template-columns: minmax(0, 1fr) 5.25rem; }
+  .who .email { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 }
-@container accounts (min-width: 1160px) {
-  .acct { grid-template-columns: 10px minmax(210px, 1.1fr) minmax(0, 2.5fr) 142px 140px auto; grid-template-areas: "swatch who windows use acts menu"; gap: 1.1rem; }
-  .who { display: grid; gap: 0.2rem; }
+@container accounts (min-width: 900px) {
+  .acct { grid-template-columns: 18px 11.5rem minmax(0, 1fr) 7.75rem 28px 28px; }
+  /* The same figure starts at the same place in every row. */
+  .stat--day { min-width: 12.75rem; }
+  .stat--week { min-width: 8.5rem; }
 }
+/* The smallest phones keep the figures and drop the curve. */
+@container accounts (max-width: 340px) { .stat { flex-wrap: wrap; row-gap: 0; } .stat .spark { display: none; } }
+/* On a phone Add joins the title instead of taking a line of its own. */
+@container accounts (max-width: 480px) { .panel-head > :is(.seg, .search) { order: 1; } .panel-head > .btn { min-height: 36px; } }
+@container accounts (min-width: 1300px) { .acct { grid-template-columns: 18px 17rem minmax(0, 1fr) 7.75rem 28px 28px; } }
 .chip { display: inline-flex; align-items: center; gap: 0.3rem; min-height: 19px; padding: 0 0.4rem; border-radius: 4px; font-size: 0.6875rem; font-weight: 650; border: 1px solid var(--rule-2); color: var(--ink-2); white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 .chip--signal { color: var(--signal); border-color: color-mix(in srgb, var(--signal) 40%, transparent); background: var(--signal-dim); }
 .chip--ok { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 35%, transparent); background: var(--ok-dim); }
@@ -296,77 +315,31 @@ button.chip { cursor: pointer; transition: transform 140ms var(--ease-out), bord
 button.chip:active { transform: scale(0.97); }
 @media (hover: hover) and (pointer: fine) { button.chip--alarm:hover { border-color: var(--alarm); } }
 
-/* A limit: a line of name, meter, amount and reset; stacked into a cell once there is room. */
-.windows { display: grid; grid-template-columns: auto minmax(2rem, 1fr) auto auto; gap: 0.4rem 0.65rem; min-width: 0; }
-.win { display: grid; grid-template-columns: subgrid; grid-column: 1 / -1; align-items: center; min-width: 0; font-size: 0.75rem; color: var(--ink-3); }
-.win-name { white-space: nowrap; }
-.win-val { white-space: nowrap; text-align: right; }
-.win-val b { font-size: 0.875rem; color: var(--ink); font-weight: 700; }
-.win-val b.none { color: var(--ink-3); }
-.win-flag, .win-foot .lead { display: none; }
-.win-flag { white-space: nowrap; font-weight: 650; }
-.win-foot { text-align: right; font-size: 0.6875rem; line-height: 1.3; }
-.meter { height: 4px; border-radius: 2px; background: var(--surface-3); overflow: hidden; }
-.meter--none { visibility: hidden; }
-.meter i { display: block; height: 100%; border-radius: 2px; background: var(--ok); transform-origin: left; transition: transform 240ms var(--ease-out); }
-.meter i.warn { background: var(--warn); }
-.meter i.alarm { background: var(--alarm); }
-@container accounts (min-width: 640px) {
-  .windows { grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); gap: 1rem; }
-  .win { container: win / inline-size; grid-column: auto; grid-template: "name val flag" "meter meter meter" "foot foot foot" / auto auto minmax(0, 1fr); gap: 0.3rem 0.4rem; align-items: baseline; }
-  .win-name { grid-area: name; }
-  .win-val { grid-area: val; }
-  .win-val b { font-size: 0.9375rem; }
-  .win-flag { grid-area: flag; display: block; justify-self: end; }
-  .win .meter { grid-area: meter; }
-  .win-foot { grid-area: foot; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .win-foot .lead { display: inline; }
-}
-@container win (max-width: 200px) { .win-val span { display: none; } }
-@container win (max-width: 160px) { .win-foot .extra { display: none !important; } }
-@container win (max-width: 150px) { .win--credits .win-flag { display: none; } }
-@container win (max-width: 125px) { .win--credits .win-val b { font-size: 0.75rem; } .win-flag { display: none; } .win-foot .lead { display: none; } }
-
-.use { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.5rem; white-space: nowrap; }
-.use .big { display: flex; align-items: center; gap: 0.45rem; font-weight: 700; }
-.use .spark { display: none; }
-.use .sub { font-size: 0.75rem; color: var(--ink-3); }
-.use .sub b { color: var(--signal); font-weight: 650; }
-.acts { display: flex; align-items: center; gap: 0.75rem; margin-left: auto; }
-.facts { display: flex; gap: 0.6rem; font-size: 0.8125rem; color: var(--ink-2); }
-.facts span { display: inline-flex; align-items: center; gap: 0.25rem; cursor: default; }
-@container accounts (max-width: 860px) { .use .week { display: none; } }
-@container accounts (min-width: 1160px) {
-  .use { display: grid; gap: 0.1rem; }
-  .use .spark { display: block; }
-  .use .sub { font-size: 0.6875rem; overflow: hidden; text-overflow: ellipsis; }
-  /* Activity beside the action, tickets and their expiry on the line below. */
-  .acts { display: grid; grid-template-columns: 1fr auto; align-items: center; justify-items: end; gap: 0.35rem 0.6rem; }
-  .acts .facts { display: contents; }
-  .acts .prio { grid-area: 1 / 2; }
-  .facts > :last-child { grid-area: 2 / 1 / auto / span 2; }
-}
 .prio {
-  display: inline-flex; align-items: center; gap: 0.3rem; height: 26px; padding: 0 0.5rem; border-radius: 5px;
-  border: 1px solid var(--rule-2); background: transparent; color: var(--ink-3); font-size: 0.75rem; font-weight: 650; cursor: pointer; white-space: nowrap;
-  transition: transform 140ms var(--ease-out), color 140ms ease, background-color 140ms ease, border-color 140ms ease;
+  display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 5px; background: transparent; color: var(--ink-3); cursor: pointer;
+  transition: transform 140ms var(--ease-out), color 140ms ease, background-color 140ms ease;
 }
-.prio:active:not(:disabled) { transform: scale(0.97); }
+.prio:active:not(:disabled) { transform: scale(0.94); }
 .prio:disabled { opacity: 0.55; cursor: default; }
-.prio[aria-pressed="true"] { color: var(--signal); border-color: color-mix(in srgb, var(--signal) 45%, transparent); background: var(--signal-dim); }
-.prio[aria-pressed="true"] svg { fill: currentColor; }
-.prio--unblock { color: var(--ink); }
-@media (hover: hover) and (pointer: fine) { .prio:hover:not(:disabled) { color: var(--ink); border-color: var(--ink-3); } }
-.facts .ticket { border: 0; background: transparent; padding: 0 0.2rem; margin: 0 -0.2rem; border-radius: 4px; cursor: pointer; font: inherit; color: inherit; display: inline-flex; align-items: center; gap: 0.25rem; transition: transform 140ms var(--ease-out), background-color 140ms ease; }
-.facts .ends { font-size: 0.75rem; color: var(--ink-3); white-space: nowrap; }
-.facts .ends i { display: none; font-style: normal; }
-@container accounts (min-width: 760px) { .facts .ends i { display: inline; } }
-.facts .ends.tone-warn { color: var(--warn); font-weight: 650; }
-.facts .ticket:active { transform: scale(0.96); }
-@media (hover: hover) and (pointer: fine) { .facts .ticket:hover { background: var(--signal-dim); color: var(--signal); } }
+.prio[aria-pressed="true"] { color: var(--signal); }
+.prio[aria-pressed="true"] svg { --star: currentColor; }
+.prio--conflict { color: var(--warn); }
+.ticket { display: inline-flex; align-items: center; gap: 0.35rem; min-width: 0; height: 24px; border: 0; background: transparent; padding: 0 0.3rem; margin: 0 -0.3rem; border-radius: 4px; cursor: pointer; font: inherit; font-size: 0.8125rem; color: var(--ink-2); white-space: nowrap;
+  transition: transform 140ms var(--ease-out), background-color 140ms ease; }
+.ticket:active { transform: scale(0.97); }
+.ticket .ends { font-size: 0.75rem; color: var(--ink-3); }
+.ticket .ends i { font-style: normal; }
+.ticket .ends.tone-warn { color: var(--warn); font-weight: 650; }
+@container accounts (min-width: 740px) and (max-width: 899.9px) { .ticket .ends i { display: none; } }
+@media (hover: hover) and (pointer: fine) {
+  .prio:hover:not(:disabled) { background: var(--surface-3); }
+  .prio:not([aria-pressed="true"]):hover:not(:disabled) { color: var(--ink); }
+  .ticket:hover { background: var(--surface-3); }
+}
 @media (pointer: coarse) {
-  .prio { height: 36px; padding: 0 0.7rem; }
-  .facts .ticket { min-height: 36px; min-width: 36px; justify-content: center; }
+  .prio { width: 36px; height: 36px; }
+  .ticket { min-height: 36px; }
+  .text-btn { min-height: 32px; }
   .menu button { min-height: 44px; }
 }
 /* Hold to confirm: slow and deliberate while pressing, snappy on release. */
@@ -594,8 +567,8 @@ dialog:not([open]) { opacity: 0; transform: scale(0.98); transition-duration: 14
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; }
   .menu, .tip, dialog, .toast { transition-property: opacity !important; transform: none !important; }
-  :is(.btn, .seg button, .prio, .ticket, .masked, .chip, .tabbar a):active { transform: none !important; }
-  .meter i, .rank .bar i, .toggle input::after { transition: none; }
+  :is(.btn, .seg button, .prio, .ticket, .gate, .text-btn, .masked, .chip, .tabbar a):active { transform: none !important; }
+  .bar i, .rank .bar i, .toggle input::after { transition: none; }
   .hold .fill { clip-path: none; opacity: 0; transition: opacity 200ms ease; }
   .hold[data-holding] .fill { opacity: 1; transition: opacity 1200ms linear; }
 }
@@ -610,7 +583,9 @@ dialog:not([open]) { opacity: 0; transform: scale(0.98); transition-duration: 14
   <symbol id="i-search" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3 3"/></symbol>
   <symbol id="i-plus" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M8 3v10M3 8h10"/></symbol>
   <symbol id="i-dots" viewBox="0 0 16 16" fill="currentColor"><circle cx="8" cy="3.5" r="1.3"/><circle cx="8" cy="8" r="1.3"/><circle cx="8" cy="12.5" r="1.3"/></symbol>
-  <symbol id="i-star" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"><path d="m8 1.8 1.9 3.9 4.3.6-3.1 3 .7 4.3L8 11.6l-3.8 2 .7-4.3-3.1-3 4.3-.6z"/></symbol>
+  <symbol id="i-key" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="5.2" cy="10.8" r="2.9"/><path d="m7.4 8.6 5.8-5.8M11 5l1.8 1.8M9.3 6.7l1.4 1.4"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6"/><path d="M8 4.6V8l2.2 1.5"/></symbol>
+  <symbol id="i-star" viewBox="0 0 16 16" fill="var(--star, none)" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"><path d="m8 1.8 1.9 3.9 4.3.6-3.1 3 .7 4.3L8 11.6l-3.8 2 .7-4.3-3.1-3 4.3-.6z"/></symbol>
   <symbol id="i-bolt" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"><path d="M9 1.5 3.5 9H8l-1 5.5L12.5 7H8z"/></symbol>
   <symbol id="i-ticket" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"><path d="M2 5a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1.5a1.5 1.5 0 0 0 0 3V11a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V9.5a1.5 1.5 0 0 0 0-3z"/><path d="M10 4v8" stroke-dasharray="1.5 1.5"/></symbol>
   <symbol id="i-trash" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M2.5 4h11M6 4V2.5h4V4M4 4l.7 9.5h6.6L12 4"/></symbol>
@@ -746,6 +721,7 @@ const API = '/v8/management';
 const TZ = -new Date().getTimezoneOffset();
 const SLOTS = 8;
 const LOW = 40, CRITICAL = 15;           // remaining-% thresholds, as in the previous console
+const BAR_HELP = '<b>How to read a bar</b><br>The fill is what is left this week. The line is the time left until it resets.<hr>A fill that reaches past the line has quota to spare. One that stops short is being used faster than the week passes.';
 const QUOTA_NOTE = 'Usage and reset times come from the provider. Credentials stay on the proxy; no reset credits are spent.';
 const VERSION_ERRORS = {
   update_in_progress: 'An update is already running.',
@@ -885,7 +861,6 @@ function amount(v, currency) {
   else if (Number.isInteger(v)) options.maximumFractionDigits = 0;
   return new Intl.NumberFormat('en-US', options).format(v);
 }
-const amountShort = (v, currency) => (Math.abs(v) < 1e4 ? amount(v, currency) : new Intl.NumberFormat('en-US', { style: 'currency', currency: currency || 'USD', notation: 'compact', maximumFractionDigits: 1 }).format(v));
 const COST_NOTE = 'API estimate: what these tokens would cost at public pay-as-you-go list prices. The accounts are subscriptions, so this is not a bill.';
 function pricingNote(u) {
   const p = u?.pricing;
@@ -997,7 +972,8 @@ function windowsOf(a) {
   const preferred = scoped.find((w) => /fable/i.test(w.model_prefix || w.model || '')) || scoped[0] || null;
   return { weekly, five, scoped: preferred };
 }
-const remaining = (w) => (w && Number.isFinite(w.used_percent) ? Math.max(0, Math.min(100, 100 - w.used_percent)) : null);
+const hasReset = (w) => { const at = parseTime(w?.reset_at); return at != null && at <= state.now; };
+const remaining = (w) => (w && Number.isFinite(w.used_percent) && !hasReset(w) ? Math.max(0, Math.min(100, 100 - w.used_percent)) : null);
 const tone = (r) => (r == null ? '' : r < CRITICAL ? 'alarm' : r < LOW ? 'warn' : '');
 function modelLabel(w) {
   const m = (w.model_prefix || w.model || '').replace(/^claude-/, '');
@@ -1012,27 +988,26 @@ function creditsOf(a) {
   return claudeCredits(a.q?.extras?.usage_credits);
 }
 const CREDITS_NOTE = 'Paid usage on top of the subscription, as the provider reports it.';
-const CREDITS_OFF = { on: false, left: null, text: 'Off', unit: '', foot: '', share: null, flag: '', tip: CREDITS_NOTE };
+const CREDITS_OFF = { on: false, left: null, text: 'Off', unit: '', flag: '', tip: CREDITS_NOTE };
 function claudeCredits(c) {
   if (!c) return null;
   if (!c.enabled && !c.balance && !c.used) return CREDITS_OFF;
   const used = c.used || 0, limitLeft = c.limit == null ? null : Math.max(0, c.limit - used);
   let flag = c.enabled ? '' : 'Off';
   if (c.limit_reached) flag = 'Limit hit';
-  const view = { on: true, currency: c.currency || 'USD', flag, share: null, foot: `${esc(amountShort(used, c.currency))} spent`, tip: `${amount(used, c.currency)} spent. No monthly limit.` };
-  if (c.limit != null) Object.assign(view, { share: c.limit ? limitLeft / c.limit : 0, foot: `<span class="lead">${esc(amountShort(used, c.currency))} spent </span>of ${esc(amountShort(c.limit, c.currency))}`,
-    tip: `${amount(used, c.currency)} spent of a ${amount(c.limit, c.currency)} monthly limit.` });
+  const view = { on: true, currency: c.currency || 'USD', flag, tip: `${amount(used, c.currency)} spent. No monthly limit.` };
+  if (c.limit != null) view.tip = `${amount(used, c.currency)} spent of a ${amount(c.limit, c.currency)} monthly limit.`;
   // A prepaid balance is the money itself; a monthly limit only caps it.
   if (c.balance != null) return { ...view, left: c.balance, text: amount(c.balance, c.currency), unit: 'left' };
   if (limitLeft != null) return { ...view, left: limitLeft, text: amount(limitLeft, c.currency), unit: 'left' };
-  return { ...view, left: null, text: amount(used, c.currency), unit: 'spent', foot: 'No <span class="lead">monthly </span>limit' };
+  return { ...view, left: null, text: amount(used, c.currency), unit: 'spent' };
 }
 function codexCredits(c) {
   if (!c) return null;
   if (c.unlimited) return { ...CREDITS_OFF, on: true, text: 'Unlimited' };
   const balance = Number(c.balance);
   if (!(balance > 0)) return { ...CREDITS_OFF, left: 0, text: '0' };
-  return { on: true, left: balance, text: creditCount(balance), unit: 'left', foot: '', share: null, flag: c.overage_limit_reached ? 'Limit hit' : '', tip: CREDITS_NOTE };
+  return { on: true, left: balance, text: creditCount(balance), unit: 'left', flag: c.overage_limit_reached ? 'Limit hit' : '', tip: CREDITS_NOTE };
 }
 const creditCount = (v) => (v >= 1e5 ? compact(v) : v.toLocaleString('en-US', { maximumFractionDigits: 1 }));
 function creditTotal(list) {
@@ -1349,22 +1324,9 @@ function overviewPage() {
     ${creditTile(list)}
   </section>`;
 
-  const providers = ['claude', 'codex'].filter((p) => state.provider === 'all' || state.provider === p);
-  const columnsOf = Object.fromEntries(providers.map((p) => [p, limitColumns(list.filter((a) => a.provider === p))]));
-  const widest = Math.max(...providers.map((p) => columnsOf[p].total));
-  const groups = providers.map((p) => {
-    const all = list.filter((a) => a.provider === p);
-    const rows = shown.filter((a) => a.provider === p);
-    return `<section class="group" aria-labelledby="g-${p}">
-      <div class="group-head">
-        <h2 id="g-${p}">${provIcon(p)}${provName(p)} <span class="muted">${all.length}</span></h2>
-        <div class="sum">${providerSummary(all)}</div>
-        ${p === 'codex' && state.fast?.enabled ? `<a class="chip chip--signal" href="#/settings" data-tip="Fast mode is on for every Codex request through the proxy. Change it in Settings.">${icon('bolt', 'icon icon--sm')}Fast</a>` : ''}
-        <button class="btn btn--sm" data-add="${p}">${icon('plus', 'icon icon--sm')}Add</button>
-      </div>
-      ${rows.map((a) => accountRow(a, colors, columnsOf[p], widest)).join('') || `<div class="empty">${state.credentials ? (state.filter ? 'No accounts match this filter.' : `No ${provName(p)} accounts connected.`) : skelRows()}</div>`}
-    </section>`;
-  }).join('');
+  const rows = ['claude', 'codex'].flatMap((p) => shown.filter((a) => a.provider === p)).map((a) => accountRow(a, colors)).join('');
+  let nothing = skelRows();
+  if (state.credentials) nothing = list.length ? 'No accounts match this filter.' : 'No accounts connected.';
 
   // Beside the two lists the chart takes their height; stacked, it stays short.
   const chartHeight = pageWidth() >= 900 ? 260 : 190;
@@ -1379,14 +1341,16 @@ function overviewPage() {
     <section class="panel accounts" aria-label="Accounts">
       <div class="panel-head">
         <span class="label">Accounts</span>
-        <span class="info-dot" data-tip="${esc(QUOTA_NOTE)}">${icon('info', 'icon icon--sm')}</span>
+        <span class="info-dot" ${tipAttr(`${BAR_HELP}<hr>${QUOTA_NOTE}`)}>${icon('info', 'icon icon--sm')}</span>
         <div class="seg" role="group" aria-label="Filter by provider">
-          ${['all', 'claude', 'codex'].map((p) => `<button data-filter-provider="${p}" aria-pressed="${state.provider === p}" aria-label="${p === 'all' ? 'All' : provName(p)}, ${counts[p]}">${p === 'all' ? '' : provIcon(p)}<span class="seg-name">${p === 'all' ? 'All' : provName(p)}</span><span class="count">${counts[p]}</span></button>`).join('')}
+          ${['all', 'claude', 'codex'].map((p) => `<button data-filter-provider="${p}" ${tipAttr(providerSummary(list.filter((a) => p === 'all' || a.provider === p)))} aria-pressed="${state.provider === p}" aria-label="${p === 'all' ? 'All' : provName(p)}, ${counts[p]}">${p === 'all' ? '' : provIcon(p)}<span class="seg-name">${p === 'all' ? 'All' : provName(p)}</span><span class="count">${counts[p]}</span></button>`).join('')}
         </div>
         <label class="search"><span class="visually-hidden">Filter by account email</span>${icon('search')}
           <input id="filter" type="search" placeholder="Filter by email" value="${esc(state.filter)}" autocomplete="off"><kbd>/</kbd></label>
+        ${state.fast?.enabled ? `<a class="chip chip--signal" href="#/settings" data-tip="Fast mode is on for every Codex request through the proxy. Change it in Settings.">${icon('bolt', 'icon icon--sm')}Codex fast</a>` : ''}
+        <button class="btn btn--sm" id="add-account" aria-haspopup="menu" aria-expanded="false">${icon('plus', 'icon icon--sm')}Add</button>
       </div>
-      ${groups}
+      ${rows || `<div class="empty">${nothing}</div>`}
     </section>
     <div class="grid-2">
       <section class="panel">
@@ -1415,29 +1379,16 @@ function providerSummary(all) {
   const credits = creditTotal(all);
   let creditText = 'off';
   if (credits.on.length) creditText = credits.parts.map((part) => part.replace(' Codex', '')).join(' + ') || 'on';
-  return `<span data-tip="Weekly quota remaining, lowest to highest across accounts that take requests">Weekly <b>${range(weekly)}</b></span>
-    ${five.length ? `<span data-tip="5-hour quota remaining across accounts that take requests">5h <b>${range(five)}</b></span>` : ''}
-    <span ${resets[0] ? `data-tip="${esc(stamp(resets[0]))}"` : ''}>Next reset <b>${resets[0] ? duration(resets[0] - state.now) : '—'}</b></span>
-    ${credits.known.length ? `<span data-tip="${CREDITS_NOTE}">Credits <b>${esc(creditText)}</b></span>` : ''}
-    ${loaded < usable.length && state.quota ? `<span class="tone-warn" data-tip="Accounts with a fresh provider snapshot. Stale ones show the last confirmed values.">${loaded}/${usable.length} fresh</span>` : ''}`;
+  return `<b>Accounts that take requests</b>${tipRow('Weekly left', range(weekly))}${five.length ? tipRow('5h left', range(five)) : ''}
+    ${tipRow('Next weekly reset', resets[0] ? duration(resets[0] - state.now) : '—')}${credits.known.length ? tipRow('Credits', esc(creditText)) : ''}
+    ${tipRow('Checked recently', `${loaded} of ${usable.length}`)}`;
 }
-function limitColumns(all) {
-  // Same cells in every row of a provider, so meters line up; a limit nobody reports takes no space.
-  const views = all.map((a) => windowsOf(a));
-  const columns = { five: views.some((v) => v.five), scoped: views.find((v) => v.scoped)?.scoped || null, credits: all.some((a) => creditsOf(a)?.on) };
-  return { ...columns, total: 1 + [columns.five, columns.scoped, columns.credits].filter(Boolean).length };
-}
-
+const tipRow = (label, value) => `<div class="row"><span>${label}</span><span>${value}</span></div>`;
 // The proxy marks an account as error both when its saved login stops working
 // (refresh token expired or revoked) and when the provider refuses it for a usage
 // limit. The gateway labels which one; only a broken login needs a new sign-in.
 const isRateLimited = (a) => a.status === 'error' && a.error_kind === 'rate_limit';
 const needsSignIn = (a) => a.status === 'error' && !a.disabled && !isRateLimited(a);
-function limitChip(a) {
-  const reset = parseTime(a.next_retry_after);
-  const when = reset ? `The proxy tries it again at ${esc(stamp(reset))}.` : 'The proxy tries it again after the provider reset.';
-  return `<span class="chip chip--warn" ${tipAttr(`<b>Usage limit reached.</b><br>The sign-in still works. ${when}<hr>Signing in again does not lift the limit.`)}>Limit reached${reset ? ' · resets ' + esc(clock(reset)) : ''}</span>`;
-}
 function signInBanner(list) {
   const lost = list.filter(needsSignIn);
   if (!lost.length) return '';
@@ -1445,75 +1396,124 @@ function signInBanner(list) {
   const what = lost.length === 1 ? '1 account needs' : `${lost.length} accounts need`;
   return `<section class="signin-banner" role="alert">${icon('info')}<span><b>${what} a new sign-in.</b> The proxy cannot use ${lost.length === 1 ? 'it' : 'them'} until you sign in again.</span><div class="acts">${buttons}</div></section>`;
 }
-function accountRow(a, colors, columns, widest) {
-  const { weekly, five, scoped } = windowsOf(a);
-  const cache = a.q?.cache;
-  const statusChip = a.disabled ? `<span class="chip" data-tip="Takes no new requests, even from existing sessions. Its limits, credits and history keep updating.">${icon('block', 'icon icon--sm')}Blocked</span>`
-    : needsSignIn(a) ? `<button class="chip chip--alarm" data-relogin="${esc(a.auth_index)}" ${tipAttr('<b>The proxy cannot use this sign-in.</b><br>The saved login has usually expired or been revoked. Click to sign in again; the new login replaces this one and keeps its settings.')}>Sign in again</button>`
-    : isRateLimited(a) ? limitChip(a)
-    : a.unavailable ? '<span class="chip chip--alarm">Unavailable</span>'
-    : a.status === 'active' ? '' : `<span class="chip chip--warn">${esc(a.status || 'Status unknown')}</span>`;
-  const plan = a.q?.extras?.plan_type || a.plan_type;
-  const pref = a.routing_preference;
-  const preferred = pref?.preferred_auth_index === a.auth_index;
-  const prio = a.quota_priority;
-  let prioChip = '';
-  // The status chip already says why these take no requests.
-  const explained = a.disabled || a.status === 'error' || a.unavailable;
-  if (prio && !preferred && !explained) {
-    const reason = PRIORITY_REASONS[prio.reasonCode] || '';
-    const scope = 'Expected for a new session from quota and reset time; the proxy still checks model, sign-in, cooldown, configured priority and session affinity.';
-    const map = {
-      'quota-candidate': [pref?.mode === 'preferred' ? 'Fallback order' : 'Next by quota', 'chip--signal'],
-      'quota-eligible': ['Quota available', 'chip--ok'], 'quota-blocked': [QUOTA_USED_UP[prio.reasonCode] || 'Not in rotation', 'chip--alarm'], unknown: ['Priority unknown', ''],
-    }[prio.kind] || ['Priority unknown', ''];
-    const help = prio.kind === 'unknown' ? 'No fresh quota/reset candidate is available. This does not identify the account currently handling a request.' : scope;
-    prioChip = `<span class="chip ${map[1]}" ${tipAttr(`<b>${esc(reason)}</b><br>${esc(help)}${prio.model ? `<hr>Model context: ${esc(prio.model)}` : ''}`)}>${map[0]}</span>`;
+// The one state that matters most right now. The rest of what is known sits in its tooltip.
+function accountState(a) {
+  if (a.disabled) return { text: 'Blocked', help: 'Takes no new requests, even from existing sessions. Its limits, credits and history keep updating.' };
+  if (needsSignIn(a)) return { text: 'Signed out', tone: 'alarm', help: 'The proxy cannot use this sign-in. It has usually expired or been revoked. A new login replaces it and keeps its settings.' };
+  if (isRateLimited(a)) return limitedState(a);
+  if (a.unavailable) return { text: 'Unavailable', tone: 'alarm', help: 'The proxy cannot use this account right now.' };
+  if (a.status !== 'active') return { text: a.status ? a.status[0].toUpperCase() + a.status.slice(1) : 'Status unknown', tone: 'warn', help: '' };
+  const running = liveOf(a.auth_index)?.in_flight;
+  if (running) return { text: `Serving ${running}`, tone: 'ok', live: true, help: '' };
+  return routingState(a);
+}
+function limitedState(a) {
+  const reset = parseTime(a.next_retry_after);
+  const when = reset ? `The proxy tries it again at ${stamp(reset)}.` : 'The proxy tries it again after the provider reset.';
+  return { text: reset ? `Limited until ${clock(reset)}` : 'Limit reached', tone: 'warn', help: `The sign-in still works. ${when} Signing in again does not lift the limit.` };
+}
+function routingState(a) {
+  const prio = a.quota_priority, reason = PRIORITY_REASONS[prio?.reasonCode] || '';
+  const expected = `${reason} Expected for a new session; the proxy still checks model, sign-in and session.`.trim();
+  if (prio?.kind === 'quota-blocked') return { text: QUOTA_USED_UP[prio.reasonCode] || 'Not in rotation', tone: 'alarm', help: expected };
+  if (a.routing_preference?.preferred_auth_index === a.auth_index) return { text: 'Ready', help: 'The priority account: new sessions go here first.' };
+  if (prio?.kind === 'quota-candidate') return { text: 'Next in line', help: expected };
+  if (prio?.kind === 'quota-eligible') return { text: 'Ready', help: expected };
+  if (!a.q?.cache?.observed_at) return { text: 'Not checked yet', help: 'Its limits come with the next check.' };
+  return { text: 'Order unknown', help: 'No fresh quota or reset time to rank this account by.' };
+}
+function stateTip(a, current) {
+  const live = liveOf(a.auth_index), cache = a.q?.cache, plan = a.q?.extras?.plan_type || a.plan_type;
+  const running = (live?.requests || []).map((r) => tipRow(`${modelLogo(r.model)}${esc(r.model)}${r.fallback ? ' · failover' : r.new_binding ? ' · new session' : ''}`, duration(r.running_seconds * 1000).replace(/^0m$/, '<1m'))).join('');
+  const facts = [];
+  if (live?.sessions) facts.push(tipRow('Sessions, last 30 min', live.sessions));
+  if (a.activity) facts.push(tipRow('Finished, last 10 min', full(a.activity.completed_in_current_window)));
+  if (plan) facts.push(tipRow('Plan', esc(plan)));
+  if (cache?.observed_at) facts.push(tipRow('Limits checked', esc(ago(parseTime(cache.observed_at)))));
+  if (cache?.next_check_at) facts.push(tipRow('Next check', esc(clock(parseTime(cache.next_check_at)))));
+  if (cache?.stale) facts.push(`<hr>${cache.error_status ? `The last check failed (HTTP ${esc(cache.error_status)}). ` : ''}Showing the last confirmed limits.`);
+  return `<b>${esc(current.text)}</b>${current.help ? '<br>' + esc(current.help) : ''}${running ? '<hr>' + running : ''}<hr>${facts.join('')}`;
+}
+function stateHTML(a) {
+  const current = accountState(a), cache = a.q?.cache, busy = state.busy.has(a.auth_index);
+  const help = tipAttr(stateTip(a, current));
+  let main = `<span class="state-text ${current.tone ? 'tone-' + current.tone : ''}" ${help}>${current.live ? '<span class="dot dot--ok dot--live"></span>' : ''}${esc(current.text)}</span>`;
+  if (a.disabled) main += `<button class="text-btn" data-unblock="${esc(a.auth_index)}" ${busy ? 'disabled' : ''} data-tip="Let new requests use this account again. Its priority was kept." aria-label="Unblock ${esc(displayName(a))}">Unblock</button>`;
+  // How old the limits are matters only once they are.
+  const checked = parseTime(cache?.observed_at);
+  if (cache?.stale && checked) main += `<span ${help}>checked ${esc(ago(checked))}</span>`;
+  return main;
+}
+function priorityStar(a) {
+  // A blocked account cannot be preferred.
+  if (a.disabled) return '';
+  const pref = a.routing_preference, preferred = pref?.preferred_auth_index === a.auth_index, saving = state.savingPriority === a.provider;
+  const conflict = pref?.status === 'conflict' && !preferred;
+  let help = '<b>Make this the priority account.</b><br>It replaces the other priority account for this provider.<hr>New sessions use it while it is eligible; existing ones keep their account.';
+  if (preferred) help = '<b>Priority account.</b><br>New sessions use it first. When it runs out or cannot serve the model, the others follow in reset order.<hr>Click to go back to automatic order.';
+  if (conflict) help = '<b>More than one priority is set.</b><br>Mark one account, or unmark it to go back to automatic order.';
+  return `<button class="prio ${conflict ? 'prio--conflict' : ''}" data-prio="${esc(a.auth_index)}" aria-pressed="${preferred}" ${saving || !pref ? 'disabled' : ''} ${tipAttr(help)} aria-label="${preferred ? 'Unmark priority for ' : 'Mark as priority: '}${esc(displayName(a))}">${saving ? '<svg class="icon spin"><use href="#i-refresh"/></svg>' : icon('star')}</button>`;
+}
+const LIMIT_LENGTH = { weekly: 7 * 86400000, five_hour: 5 * 3600000 };
+function limitHelp(w, name) {
+  const left = remaining(w), reset = parseTime(w?.reset_at);
+  if (hasReset(w)) return `${name} reset ${stamp(reset)}. ${pct(100 - w.used_percent)} was left before that; the next check brings the new value.`;
+  if (left == null) return `${name}: not reported.`;
+  if (!reset) return `${name}: ${pct(left)} left.`;
+  const pace = left / 100 < timeLeft(w) ? 'Being used faster than the time passes.' : 'Quota to spare at this pace.';
+  return `${name}: ${pct(left)} left, resets ${stamp(reset)}. ${pace}`;
+}
+// Share of the window still to come, 0 to 1.
+function timeLeft(w) {
+  const reset = parseTime(w?.reset_at), length = LIMIT_LENGTH[w?.kind];
+  if (!reset || !length) return null;
+  return Math.max(0, Math.min(1, (reset - state.now) / length));
+}
+function limitBar(w, name, slim = '') {
+  const left = remaining(w), time = left == null ? null : timeLeft(w);
+  // A sliver stays visible until a limit is really gone.
+  const fill = left ? Math.max(1.5, left) : 0;
+  return `<div class="bar ${slim}" role="progressbar" aria-label="${esc(name)} left" aria-valuemin="0" aria-valuemax="100" ${left == null ? '' : `aria-valuenow="${Math.round(left)}"`} data-tip="${esc(limitHelp(w, name))}"><i class="${tone(left)}" style="clip-path:inset(0 ${100 - fill}% 0 0 round 7px)"></i>${time == null ? '' : `<u style="left:${(time * 100).toFixed(1)}%"></u>`}</div>`;
+}
+function accountGauge(a) {
+  if (needsSignIn(a)) return `<button class="gate" data-relogin="${esc(a.auth_index)}" ${tipAttr('<b>The proxy cannot use this sign-in.</b><br>It has usually expired or been revoked. A new login replaces it and keeps its settings.')}>${icon('key')}Sign in again</button>`;
+  const { weekly, five, scoped } = windowsOf(a), left = remaining(weekly);
+  const others = [five && ['5h', five, '5-hour limit'], scoped && [modelLabel(scoped), scoped, `7-day ${modelLabel(scoped)} limit`]].filter(Boolean);
+  return `${limitBar(weekly, '7-day limit')}<b class="left ${tone(left) === 'alarm' ? 'tone-alarm' : ''}">${pct(left)}</b>
+    ${others.map(([label, w, name]) => `${limitBar(w, name, 'bar--slim')}<span class="left left--slim">${esc(label)} <b class="${tone(remaining(w)) === 'alarm' ? 'tone-alarm' : ''}">${pct(remaining(w))}</b></span>`).join('')}`;
+}
+function burnTip(a) {
+  const u = a.u || {}, last = lastUsed(a);
+  return `<b>At API list prices</b>${tipRow('24 hours', `${money(u.cost || 0)} · ${full(u.total || 0)}`)}${tipRow('7 days', `${money(a.w?.cost || 0)} · ${full(a.w?.total || 0)}`)}<hr>
+    ${tipRow('Requests, 24h', full(u.requests || 0))}${tipRow('Sessions, 24h', full(u.sessions || 0))}${u.latency_p50_ms ? tipRow('Typical reply', ms(u.latency_p50_ms)) : ''}${u.tps_p50 ? tipRow('Speed', tps(u.tps_p50) + ' tok/s') : ''}${last ? tipRow('Last request', esc(ago(last))) : ''}`;
+}
+// What the account burned and what it has besides its limits, as figures under the bar.
+function accountStats(a, color) {
+  const stats = [], day = a.u?.total || 0, week = a.w?.total || 0, credits = creditsOf(a), weekly = windowsOf(a).weekly, reset = parseTime(weekly?.reset_at);
+  if (day || week) {
+    const spark = sparkline((a.u?.series || []).map((point) => point.total || 0), color, 52, 16);
+    stats.push(`<span class="stat stat--day" ${tipAttr(burnTip(a))}>${spark}<b>${moneyShort(a.u?.cost || 0)}</b><s>${compact(day)} token${day === 1 ? '' : 's'}</s>24h</span>`);
+    stats.push(`<span class="stat stat--week" ${tipAttr(burnTip(a))}><b>${moneyShort(a.w?.cost || 0)}</b><s>${compact(week)}</s>7 days</span>`);
   }
-  const staleChip = cache?.stale && a.q?.status !== 200 ? `<span class="chip chip--warn" data-tip="Refresh failed${cache.error_status ? ' (HTTP ' + esc(cache.error_status) + ')' : ''}. Showing the last confirmed snapshot.">Stale</span>`
-    : cache?.stale ? `<span class="chip chip--warn" data-tip="Showing the last confirmed provider snapshot; the next check is scheduled.">Stale</span>` : '';
-  const updated = parseTime(cache?.observed_at), next = parseTime(cache?.next_check_at);
-  const metaTip = `${updated ? 'Provider usage observed ' + esc(stamp(updated)) : 'Not checked yet'}${next ? '<br>Next check ' + esc(clock(next)) : ''}`;
-
-  const act = a.activity;
-  const reqs10 = act ? act.completed_in_current_window : null;
-  const actTip = act ? `<b>${act.completed_in_current_window} completed</b> in the current 10-minute window<br>Lifetime attempts: ${full(act.success)} successful · ${full(act.failed)} failed<hr>Completed requests, not in-flight.` : 'Completed activity unavailable';
-
-  const tokens24 = a.u?.total || 0, tokens7 = a.w?.total || 0;
-  const spark = (a.u?.series || []).map((p) => p.total || 0);
-  const saving = state.savingPriority === a.provider;
-  const conflict = pref?.status === 'conflict';
-  let prioTip = preferred
-    ? 'Preferred account. If exhausted, unavailable, or unsupported for the model, fall back using automatic reset order.<hr>Applies to new bindings and genuine failover; existing sticky sessions keep their account.'
-    : conflict ? 'More than one native priority is present. Mark one account or unmark to return to automatic order.'
-    : 'Prefer this account when it is eligible; selecting it replaces the other priority account for this provider.<hr>Applies to new bindings and genuine failover; existing sticky sessions keep their account.';
-
-  const changingBlock = state.busy.has(a.auth_index);
-  const live = liveOf(a.auth_index);
-  const states = [live?.in_flight ? 'acct--live' : '', needsSignIn(a) ? 'acct--signin' : '', a.disabled ? 'acct--blocked' : ''].filter(Boolean).join(' ');
-  const cells = [quotaCell(weekly, '7d', '7-day limit')];
-  if (columns.five) cells.push(quotaCell(five, '5h', '5-hour limit'));
-  if (columns.scoped) cells.push(quotaCell(scoped, modelLabel(scoped || columns.scoped), '7-day ' + modelLabel(scoped || columns.scoped) + ' limit'));
-  if (columns.credits) cells.push(creditCell(creditsOf(a)));
-  const spinner = '<svg class="icon icon--sm spin"><use href="#i-refresh"/></svg>';
-  // A blocked account cannot be preferred, so its one useful action takes that place.
-  const action = a.disabled
-    ? `<button class="prio prio--unblock" data-unblock="${esc(a.auth_index)}" ${changingBlock ? 'disabled' : ''} data-tip="Let new requests use this account again. Its priority was kept." aria-label="Unblock ${esc(displayName(a))}">${changingBlock ? spinner : icon('refresh', 'icon icon--sm')}Unblock</button>`
-    : `<button class="prio" data-prio="${esc(a.auth_index)}" aria-pressed="${preferred}" ${saving || !pref ? 'disabled' : ''} ${tipAttr(prioTip)} aria-label="${preferred ? 'Unmark priority for ' : 'Mark as priority: '}${esc(displayName(a))}">${saving ? spinner : icon('star', 'icon icon--sm')}${conflict && !preferred ? 'Conflict' : 'Priority'}</button>`;
-  return `<article class="acct ${states}" data-index="${esc(a.auth_index)}">
-    <span class="swatch" style="background:${colors[a.auth_index]}" aria-hidden="true"></span>
+  if (credits?.on) stats.push(`<span class="stat" data-tip="${esc(credits.tip)}"><b class="${credits.flag === 'Limit hit' || credits.left === 0 ? 'tone-alarm' : ''}">${esc(credits.text)}</b>credits${credits.unit ? ' ' + credits.unit : ''}</span>`);
+  let until = '';
+  if (hasReset(weekly)) until = '<span class="until">has reset</span>';
+  if (reset > state.now) until = `<span class="until" data-tip="Weekly limit resets ${esc(stamp(reset))}" aria-label="Resets in ${duration(reset - state.now)}">${icon('clock', 'icon icon--sm')}${duration(reset - state.now)}</span>`;
+  if (needsSignIn(a)) until = '';
+  if (!stats.length && !until) return '';
+  return `<div class="stats">${stats.join('')}</div>${until}`;
+}
+function accountRow(a, colors) {
+  return `<article class="acct ${a.disabled ? 'acct--blocked' : ''}" data-index="${esc(a.auth_index)}">
+    ${provIcon(a.provider)}
     <div class="who">
       <span class="email" ${state.privacy ? '' : `title="${esc(a.email || '')}"`}>${emailHTML(a.auth_index, 'Account ' + a.auth_index.slice(0, 6))}</span>
-      <span class="meta"><span data-live="${esc(a.auth_index)}" style="display:contents">${liveChip(a.auth_index)}</span>${statusChip}${prioChip}${staleChip}${plan ? `<span class="chip">${esc(plan)}</span>` : ''}<span ${tipAttr(metaTip)}>${updated ? 'checked ' + esc(ago(updated)) : 'not checked'}</span></span>
+      <span class="state" data-state="${esc(a.auth_index)}">${stateHTML(a)}</span>
     </div>
-    <div class="windows" style="--cols:${widest}">${cells.join('')}</div>
-    <div class="tail">
-      <div class="use" ${tipAttr(`<b>${full(tokens24)}</b> tokens in 24h · <b>${full(tokens7)}</b> in 7 days<br>API estimate <b>${money(a.u?.cost || 0)}</b> in 24h · <b>${money(a.w?.cost || 0)}</b> in 7 days${a.u ? `<br>${count(a.u.requests, 'request')} · ${count(a.u.sessions, 'session')}${a.u.latency_p50_ms ? ' · p50 ' + ms(a.u.latency_p50_ms) : ''}${a.u.tps_p50 ? ' · ' + tps(a.u.tps_p50) + ' tok/s' : ''}` : ''}${lastUsed(a) ? '<br>Last request ' + esc(stamp(lastUsed(a))) : ''}`)}>
-        <span class="big">${compact(tokens24)}${sparkline(spark, colors[a.auth_index], 56, 18)}</span>
-        <span class="sub"><b>${moneyShort(a.u?.cost || 0)}</b><span class="week"> · ${compact(tokens7)} wk</span>${lastUsed(a) ? ' · ' + esc(ago(lastUsed(a))) : ''}</span></div>
-      <div class="acts"><div class="facts"><span ${tipAttr(actTip)}>${icon('bolt', 'icon icon--sm')}${reqs10 == null ? '–' : compact(reqs10)}</span>${ticketFact(a)}</div>${action}</div>
-    </div>
-    <button class="btn btn--icon btn--ghost" data-actions="${esc(a.auth_index)}" ${changingBlock ? 'disabled' : ''} aria-haspopup="menu" aria-expanded="false" aria-label="Actions for ${esc(displayName(a))}">${icon('dots')}</button>
+    <div class="gauge">${accountGauge(a)}${accountStats(a, colors[a.auth_index])}</div>
+    ${ticketFact(a)}
+    ${priorityStar(a)}
+    <button class="btn btn--icon btn--ghost" data-actions="${esc(a.auth_index)}" ${state.busy.has(a.auth_index) ? 'disabled' : ''} aria-haspopup="menu" aria-expanded="false" aria-label="Actions for ${esc(displayName(a))}">${icon('dots')}</button>
   </article>`;
 }
 
@@ -1524,20 +1524,10 @@ function lastUsed(a) {
   const seen = Math.max((live?.last_finished_at || 0), (live?.last_started_at || 0), (a.u?.last_used || 0), (a.w?.last_used || 0));
   return seen ? seen * 1000 : null;
 }
-function liveChip(index) {
-  const live = liveOf(index);
-  if (!live) return '';
-  const sessions = live.sessions ? `${live.sessions} sticky session${live.sessions > 1 ? 's' : ''} in the last 30 min. Sessions stay here while the account is eligible.` : 'No sticky sessions in the last 30 min.';
-  if (live.in_flight) {
-    const rows = live.requests.map((r) => `<div class="row"><span>${modelLogo(r.model)}${esc(r.model)}${r.fallback ? ' · failover' : r.new_binding ? ' · new session' : ''}</span><span>${duration(r.running_seconds * 1000).replace(/^0m$/, '<1m')}</span></div>`).join('');
-    return `<span class="chip chip--live" ${tipAttr(`<b>${live.in_flight} request${live.in_flight > 1 ? 's' : ''} running on this account</b><hr>${rows}<hr>${esc(sessions)}`)}><span class="dot dot--ok dot--live"></span>Serving ${live.in_flight}</span>`;
-  }
-  return live.sessions ? `<span class="chip" data-tip="${esc(sessions)}">${live.sessions} session${live.sessions > 1 ? 's' : ''}</span>` : '';
-}
 function updateLive() {
   // Patch only the live bits so tooltips, menus and focus survive the 3 s refresh.
-  document.querySelectorAll('[data-live]').forEach((el) => morph(el, liveChip(el.dataset.live)));
-  document.querySelectorAll('.acct[data-index]').forEach((row) => row.classList.toggle('acct--live', (liveOf(row.dataset.index)?.in_flight || 0) > 0));
+  const byIndex = Object.fromEntries(accounts().map((a) => [a.auth_index, a]));
+  document.querySelectorAll('[data-state]').forEach((el) => { if (byIndex[el.dataset.state]) morph(el, stateHTML(byIndex[el.dataset.state])); });
   const tile = $('#live-tile');
   if (tile) morph(tile, liveTile());
 }
@@ -1551,31 +1541,6 @@ function liveTile() {
   return `<div class="label">Serving now</div>
     <div class="value">${total}${total ? '<span class="dot dot--ok dot--live" style="margin-left:0.2rem"></span>' : ''}<small>request${total === 1 ? '' : 's'}</small></div>
     <div class="foot" ${names ? `data-tip="${esc(names)}"` : ''}>${total ? esc(names) : 'Idle'}</div>`;
-}
-
-function quotaCell(w, label, aria) {
-  if (!w) return limitCell({ label, text: '—', muted: true, foot: '<span class="lead">Not reported</span>' });
-  const r = remaining(w), t = tone(r);
-  const reset = parseTime(w.reset_at);
-  let foot = 'No reset time';
-  if (reset) foot = `<span class="lead">Resets in </span>${duration(reset - state.now)}`;
-  if (reset && reset <= state.now) foot = '<span class="lead extra">Reset passed · </span>awaiting check';
-  return limitCell({ label, aria, text: r == null ? '—' : pct(r), unit: 'left', tone: t, flag: { alarm: 'Very low', warn: 'Low' }[t], share: r == null ? null : r / 100, foot,
-    tip: reset ? `${aria} resets ${stamp(reset)}` : '' });
-}
-function creditCell(c) {
-  if (!c) return limitCell({ label: 'Credits', kind: 'win--credits', text: '—', muted: true, foot: '<span class="lead">Not reported</span>' });
-  const t = c.flag === 'Limit hit' || (c.on && c.left === 0) ? 'alarm' : tone(c.share == null ? null : c.share * 100);
-  return limitCell({ label: 'Credits', kind: 'win--credits', aria: 'Credit limit', text: c.text, unit: c.unit, muted: !c.on, tone: t, flag: c.flag, share: c.share, foot: c.foot, tip: c.tip });
-}
-function limitCell({ label, kind = '', aria = '', text, unit = '', muted = false, tone: t = '', flag = '', share = null, foot = '', tip: help = '' }) {
-  // Values round to whole percents; the meter keeps a visible sliver until a limit is really gone.
-  const level = share ? Math.max(0.015, Math.min(1, share)) : 0;
-  const meter = share == null ? '<div class="meter meter--none"></div>'
-    : `<div class="meter" role="progressbar" aria-label="${esc(aria)} remaining" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(share * 100)}"><i class="${t}" style="transform:scaleX(${level})"></i></div>`;
-  const toneClass = t ? 'tone-' + t : '';
-  const valueClass = muted ? 'none' : toneClass;
-  return `<div class="win ${kind}" ${help ? `data-tip="${esc(help)}"` : ''}><span class="win-name">${esc(label)}</span>${meter}<span class="win-val"><b class="${valueClass}">${esc(text)}</b>${unit ? `<span> ${unit}</span>` : ''}</span><span class="win-flag ${toneClass}">${esc(flag || '')}</span><span class="win-foot">${foot}</span></div>`;
 }
 
 function tokenBreakdown(t) {
@@ -2229,12 +2194,11 @@ function ticketLimits(t) {
 }
 function ticketFact(a) {
   const left = ticketCount(a);
-  if (left == null) return `<span data-tip="Reset tickets are not known yet.">${icon('ticket', 'icon icon--sm')}–</span>`;
-  if (!left) return `<span data-tip="No reset tickets.">${icon('ticket', 'icon icon--sm')}0</span>`;
+  if (!left) return '';
   const tickets = ticketsOf(a), next = tickets.find((t) => t.expires);
   const rows = tickets.map((t) => `<div class="row"><span>${esc(ticketName(t))}${t.left > 1 ? ' × ' + t.left : ''}</span><span>${esc(t.expires ? ticketExpiry(t) : 'no expiry date')}</span></div>`).join('');
   const help = `<b>${count(left, 'reset ticket')}</b>${rows ? ' · expiry' + rows : '<br>The next check lists them with their expiry.'}<hr>Click to choose one.`;
-  return `<button class="ticket" data-ticket="${esc(a.auth_index)}" aria-label="Use a reset ticket for ${esc(displayName(a))}${next ? '. Next one expires ' + esc(ticketExpiry(next)) : ''}" ${tipAttr(help)}>${icon('ticket', 'icon icon--sm')}${left}${next ? `<span class="ends ${ticketTone(next)}"><i>ends in</i>${esc(ticketTimeLeft(next))}</span>` : ''}</button>`;
+  return `<button class="ticket" data-ticket="${esc(a.auth_index)}" aria-label="Use a reset ticket for ${esc(displayName(a))}${next ? '. Next one expires ' + esc(ticketExpiry(next)) : ''}" ${tipAttr(help)}>${icon('ticket', 'icon icon--sm')}${left}${next ? `<span class="ends ${ticketTone(next)}"><i>ends in </i>${esc(ticketTimeLeft(next))}</span>` : ''}</button>`;
 }
 let resetting = null;
 function ticketOption(t, chosen) {
@@ -2501,7 +2465,10 @@ document.addEventListener('click', (e) => {
   if (!t) return;
   if (t.dataset.filterProvider) { state.provider = t.dataset.filterProvider; render(); }
   else if (t.dataset.provider) { state.provider = t.dataset.provider; if (state.route !== 'overview') location.hash = '#/'; else render(); }
-  else if (t.dataset.add) startAdd(t.dataset.add);
+  else if (t.id === 'add-account') {
+    menu.toggleAttribute('data-instant', e.detail === 0);
+    openMenu(t, ['claude', 'codex'].map((p) => ({ label: `${provName(p)} account`, icon: p, run: () => startAdd(p) })));
+  }
   else if (t.dataset.reveal) reveal(t.dataset.reveal);
   else if (t.id === 'privacy') setPrivacy(!state.privacy);
   else if (t.dataset.prio) setPriority(t.dataset.prio);

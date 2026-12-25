@@ -7,8 +7,9 @@ Code, Codex and other clients can keep working when one account runs low.
 What it shows and does:
 
 - **Quota per account**: weekly, 5-hour and model-scoped (e.g. Fable) windows from the
-  providers, reset countdowns, low/very-low warnings, reset tickets and when the
-  next one expires.
+  providers as one bar per account: the fill is what is left, the line across it the time
+  until it resets, with colour only when a limit runs low. Cost and tokens for 24 hours and
+  7 days sit below, reset tickets and when the next one expires beside it.
 - **Credits outside the subscription**: Claude usage credits (spent, monthly limit, prepaid
   balance) and Codex credits per account, with a total on the overview. Amounts come from the
   same scheduled usage read as the limits; accounts with credits turned off just say so.
