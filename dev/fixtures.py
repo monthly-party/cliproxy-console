@@ -94,6 +94,7 @@ class Dataset:
         self.name = name
         self.now = time.time()
         self.accounts = BUILDERS[name]()
+        self.compaction = name == 'worst'
         for i, item in enumerate(self.accounts):
             item['index'] = f'{item["provider"]}{i:02d}'
 
@@ -252,10 +253,14 @@ class Dataset:
                 if a['index'] == body['authIndex'] and body['ticketId']:
                     a['tickets'][int(body['ticketId'].split('-')[1])]['left'] -= 1
             return 200, {'provider': body['provider'], 'result': 'reset', 'spent': True, 'resets_left': 0}
+        if method == 'POST' and route == '/codex-background-compaction':
+            self.compaction = body['enabled']
+            return 200, {'enabled': self.compaction}
         if method != 'GET':
             return 503, {'error': 'preview_only'}
         reads = {'/credentials': self.credentials, '/dashboard/quota': self.quota, '/dashboard/live': self.live, '/proxy-versions': self.versions,
                  '/codex-fast-mode': lambda: {'enabled': self.name == 'worst'},
+                 '/codex-background-compaction': lambda: {'enabled': self.compaction},
                  '/dashboard/usage': lambda: self.usage(params.get('range', '24h')), '/dashboard/quota-history': lambda: self.history(params.get('range', '7d')),
                  '/dashboard/requests': lambda: self.requests(params),
                  '/dashboard/status': lambda: {'tracking_since': self.now - 75 * DAY, 'stored_requests': 644012, 'last_poll_at': time.time(), 'last_error': None, 'pending': 0}}

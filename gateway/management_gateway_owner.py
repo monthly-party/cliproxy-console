@@ -15,6 +15,7 @@ import threading
 import time
 from owner_auth_policy import authorize_owner_request
 from account_preferences import AccountPreferences, PreferenceError, preference_records, attach_preferences
+from codex_compaction import CodexCompaction, CompactionError
 from codex_fast_mode import CodexFastMode, FastModeError
 from proxy_versions import ProxyVersions, VersionError
 import usage_ledger
@@ -230,6 +231,11 @@ def validate_request(method, raw_path, body):
     elif method == 'POST' and route == '/codex-fast-mode' and not params:
         if set(payload) != {'enabled'} or type(payload['enabled']) is not bool:
             raise ValueError('Fast mode takes enabled: true or false')
+    elif method == 'GET' and route == '/codex-background-compaction' and not params and not body:
+        pass
+    elif method == 'POST' and route == '/codex-background-compaction' and not params:
+        if set(payload) != {'enabled'} or type(payload['enabled']) is not bool:
+            raise ValueError('Background compaction takes enabled: true or false')
     elif method == 'GET' and route == '/proxy-versions' and not params and not body:
         pass
     elif method == 'POST' and route in {'/proxy-versions/check', '/proxy-versions/recognize-t3'} and not params:
@@ -277,6 +283,7 @@ class Gateway(BaseHTTPRequestHandler):
     quota_collector = None
     account_preferences = None
     fast_mode = None
+    codex_compaction = None
     versions = None
     ledger = None
     tickets = None
@@ -367,6 +374,17 @@ class Gateway(BaseHTTPRequestHandler):
                 if entry is not None:
                     entry['next_check_at'] = 0
         self.reply(200, json.dumps(result).encode())
+
+    def background_compaction(self, body):
+        # Reading only looks for the file; nothing to save.
+        if self.command == 'GET':
+            self.reply(200, json.dumps(self.codex_compaction.state()).encode())
+            return
+        try:
+            state = self.codex_compaction.change(json.loads(body)['enabled'])
+            self.reply(200, json.dumps(state).encode())
+        except CompactionError as error:
+            self.reply(error.status, json.dumps({'error': error.code}).encode())
 
     def proxy_versions(self, route, body):
         if self.versions is None:
@@ -495,6 +513,9 @@ class Gateway(BaseHTTPRequestHandler):
             except (OSError, ValueError, TypeError, KeyError):
                 self.reply(502, b'{"error":"fast_mode_backend_unavailable"}')
             return
+        if path == PREFIX + '/codex-background-compaction':
+            self.background_compaction(body)
+            return
         if path in {PREFIX + '/proxy-versions', PREFIX + '/proxy-versions/check',
                     PREFIX + '/proxy-versions/recognize-t3', PREFIX + '/proxy-update',
                     PREFIX + '/client-update'}:
@@ -586,6 +607,8 @@ if __name__ == '__main__':
     Gateway.key = options.key_file.read_bytes().strip()
     Gateway.account_preferences = AccountPreferences(Gateway.key)
     Gateway.fast_mode = CodexFastMode(Gateway.key.decode())
+    # The page is installed in CONSOLE_DIR, which is where codex-proxy looks for the choice.
+    Gateway.codex_compaction = CodexCompaction(options.html.parent)
     Gateway.versions = ProxyVersions(Gateway.key.decode(), options.proxy_binary, options.proxy_unit,
                                      options.backup_dir, Path.home() / '.t3/userdata/settings.json')
     if len(Gateway.key) < 32:

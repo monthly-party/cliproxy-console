@@ -5,6 +5,8 @@ import subprocess
 import tempfile
 import unittest
 
+from codex_compaction import CodexCompaction
+
 BIN = Path(__file__).resolve().parents[1] / 'bin'
 
 
@@ -51,6 +53,37 @@ class RealCliLookup(unittest.TestCase):
             done = self.run_wrapper(local_bin / f'{name}-proxy', [local_bin], 'update')
             self.assertEqual(done.returncode, 0, done.stderr)
             self.assertEqual(done.stdout.strip(), f'real {name} update')
+
+    def codex_flags(self):
+        done = self.run_wrapper(self.tmp / '.local/bin/codex-proxy', [self.tmp / '.local/bin'], 'app-server')
+        self.assertEqual(done.returncode, 0, done.stderr)
+        return done.stdout
+
+    def test_codex_declares_remote_compaction_only_while_the_setting_is_on(self):
+        # Codex skips background compaction, without an error, unless the provider declares v2.
+        flag = '-c model_providers.cliproxy.capabilities.remote_compaction="v2"'
+        self.fake_cli(self.tmp / '.local/bin', 'codex')
+        os.symlink(BIN / 'codex-proxy', self.tmp / '.local/bin/codex-proxy')
+        self.env['CLIPROXYAPI_CLIENT_KEY'] = 'test-key'
+        console_dir = self.tmp / '.local/share/cliproxy/console'
+        self.assertNotIn(flag, self.codex_flags())
+        console_dir.mkdir(parents=True)
+        self.assertNotIn(flag, self.codex_flags())
+        CodexCompaction(console_dir).change(True)
+        self.assertIn(flag, self.codex_flags())
+        self.assertTrue(self.codex_flags().startswith('real codex app-server -c '))
+        CodexCompaction(console_dir).change(False)
+        self.assertNotIn(flag, self.codex_flags())
+
+    def test_codex_reads_the_setting_from_the_configured_console_directory(self):
+        self.fake_cli(self.tmp / '.local/bin', 'codex')
+        os.symlink(BIN / 'codex-proxy', self.tmp / '.local/bin/codex-proxy')
+        self.env['CLIPROXYAPI_CLIENT_KEY'] = 'test-key'
+        console_dir = self.tmp / 'my console'
+        console_dir.mkdir()
+        (self.tmp / 'none.env').write_text(f'CONSOLE_DIR="{console_dir}"\n')
+        CodexCompaction(console_dir).change(True)
+        self.assertIn('remote_compaction="v2"', self.codex_flags())
 
     def test_reports_a_missing_cli(self):
         empty = self.tmp / 'empty'

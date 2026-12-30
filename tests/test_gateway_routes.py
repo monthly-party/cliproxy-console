@@ -140,5 +140,27 @@ class FastModeRouteTests(unittest.TestCase):
                 validate_request(method, path, body)
 
 
+class BackgroundCompactionRouteTests(unittest.TestCase):
+    route = '/v8/management/codex-background-compaction'
+
+    def test_reads_and_switches_with_exactly_one_boolean(self):
+        self.assertEqual(validate_request('GET', self.route, b''), self.route)
+        for enabled in (True, False):
+            self.assertEqual(validate_request('POST', self.route, json.dumps({'enabled': enabled}).encode()), self.route)
+
+    def test_refuses_anything_else(self):
+        for method, path, body in [
+            ('POST', self.route, b'{"enabled": "yes"}'),
+            ('POST', self.route, b'{"enabled": 1}'),
+            ('POST', self.route, b'{}'),
+            ('POST', self.route, b'{"enabled": true, "path": "/etc"}'),
+            ('POST', self.route + '?x=1', b'{"enabled": true}'),
+            ('GET', self.route, b'{"enabled": true}'),
+            ('DELETE', self.route, b''),
+        ]:
+            with self.assertRaises(ValueError, msg=(method, path, body)):
+                validate_request(method, path, body)
+
+
 if __name__ == '__main__':
     unittest.main()
