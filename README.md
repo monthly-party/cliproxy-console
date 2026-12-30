@@ -40,6 +40,11 @@ What it shows and does:
   in the proxy config (`requests.payload.override`, `service_tier: priority` for the
   `codex` protocol), saved through the proxy's config API, which reloads it without a
   restart; other payload rules are left as they are.
+- **Codex background compaction** (Settings, off by default): lets Codex summarize a long
+  thread while it keeps working. `codex-proxy` then tells Codex that the provider supports
+  remote compaction v2, for sessions started after the change. T3's own Background compaction
+  switch must be on too. OpenAI encrypts these summaries, so a compacted thread may not
+  continue on another account.
 - **T3 compatibility**: when an enabled T3 provider uses this project's `claude-proxy`
   wrapper, deploying the console registers T3's client identifier and turns off
   device-profile pinning. Requests then carry the installed Claude client's version,

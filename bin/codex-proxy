@@ -6,6 +6,10 @@ official_cli="$(real_cli codex)"
 # Version, help and self-update go straight to the real CLI: they need no account.
 case "${1:-}" in --version|-V|--help|-h|update) exec "$official_cli" "$@";; esac
 load_client_key
+# The console's Settings page writes this file. Without the flag Codex skips background compaction.
+if [[ -f "$CONSOLE_DIR/codex-background-compaction" ]]; then
+  set -- "$@" -c 'model_providers.cliproxy.capabilities.remote_compaction="v2"'
+fi
 base="http://127.0.0.1:$PROXY_PORT/v1"
 exec "$official_cli" "$@" \
   -c 'model_provider="cliproxy"' \
@@ -16,5 +20,4 @@ exec "$official_cli" "$@" \
   -c 'model_providers.cliproxy.env_key="CLIPROXYAPI_CLIENT_KEY"' \
   -c 'model_providers.cliproxy.requires_openai_auth=false' \
   -c 'model_providers.cliproxy.supports_websockets=false' \
-  -c 'model_providers.cliproxy.capabilities.remote_compaction="v2"' \
   -c 'features.api_key_model_discovery=true'

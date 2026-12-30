@@ -9,6 +9,7 @@ PROXY_PORT="${PROXY_PORT:-8317}"
 PROXY_BINARY="${PROXY_BINARY:-$CLIPROXY_HOME/bin/cli-proxy-api}"
 PROXY_CONFIG="${PROXY_CONFIG:-$CLIPROXY_HOME/private/config.yaml}"
 CLIENT_KEY_FILE="${CLIENT_KEY_FILE:-$CLIPROXY_HOME/private/client-key}"
+CONSOLE_DIR="${CONSOLE_DIR:-$CLIPROXY_HOME/console}"
 
 load_client_key() {
   if [[ -z "${CLIPROXYAPI_CLIENT_KEY:-}" && -f "$CLIENT_KEY_FILE" ]]; then
