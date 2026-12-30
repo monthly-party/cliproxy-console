@@ -52,6 +52,16 @@ class RealCliLookup(unittest.TestCase):
             self.assertEqual(done.returncode, 0, done.stderr)
             self.assertEqual(done.stdout.strip(), f'real {name} update')
 
+    def test_codex_declares_remote_compaction(self):
+        # Codex skips background compaction, without an error, unless the provider declares v2.
+        local_bin = self.tmp / '.local/bin'
+        self.fake_cli(local_bin, 'codex')
+        os.symlink(BIN / 'codex-proxy', local_bin / 'codex-proxy')
+        self.env['CLIPROXYAPI_CLIENT_KEY'] = 'test-key'
+        done = self.run_wrapper(local_bin / 'codex-proxy', [local_bin], 'app-server')
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertIn('-c model_providers.cliproxy.capabilities.remote_compaction="v2"', done.stdout)
+
     def test_reports_a_missing_cli(self):
         empty = self.tmp / 'empty'
         empty.mkdir()

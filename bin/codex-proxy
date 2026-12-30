@@ -16,4 +16,5 @@ exec "$official_cli" "$@" \
   -c 'model_providers.cliproxy.env_key="CLIPROXYAPI_CLIENT_KEY"' \
   -c 'model_providers.cliproxy.requires_openai_auth=false' \
   -c 'model_providers.cliproxy.supports_websockets=false' \
+  -c 'model_providers.cliproxy.capabilities.remote_compaction="v2"' \
   -c 'features.api_key_model_discovery=true'
