@@ -11,6 +11,11 @@ if [[ -f "$CONSOLE_DIR/codex-background-compaction" ]]; then
   set -- "$@" -c 'model_providers.cliproxy.capabilities.remote_compaction="v2"'
 fi
 base="http://127.0.0.1:$PROXY_PORT/v1"
+# The pool also serves Claude models. Codex reads its list from a saved copy without them.
+catalog="$(python3 "$(dirname "$(readlink -f "$0")")/codex-catalog.py" "$base/models" "$("$official_cli" --version)")" || true
+if [[ -n "$catalog" ]]; then
+  set -- "$@" -c "model_catalog_json=\"$catalog\""
+fi
 exec "$official_cli" "$@" \
   -c 'model_provider="cliproxy"' \
   -c 'model_providers.cliproxy.name="CLIProxyAPI"' \

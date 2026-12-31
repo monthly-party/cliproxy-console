@@ -45,6 +45,9 @@ What it shows and does:
   remote compaction v2, for sessions started after the change. T3's own Background compaction
   switch must be on too. OpenAI encrypts these summaries, so a compacted thread may not
   continue on another account.
+- **Each client keeps its own models**: `claude-proxy` leaves Claude Code's own model list
+  alone, and `codex-proxy` leaves Claude models out of the pool's list. Codex reads its list
+  when a session starts, so a new model shows up in the next session.
 - **T3 compatibility**: when an enabled T3 provider uses this project's `claude-proxy`
   wrapper, deploying the console registers T3's client identifier and turns off
   device-profile pinning. Requests then carry the installed Claude client's version,

@@ -1,8 +1,11 @@
 """bin/ wrappers find the real CLI, including when both sit in the same PATH directory."""
+from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
+import json
 import os
 import subprocess
 import tempfile
+import threading
 import unittest
 
 from codex_compaction import CodexCompaction
@@ -13,7 +16,8 @@ BIN = Path(__file__).resolve().parents[1] / 'bin'
 class RealCliLookup(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp())
-        self.env = {'HOME': str(self.tmp), 'CLIPROXY_CONSOLE_CONFIG': str(self.tmp / 'none.env')}
+        # Port 9 is never the live proxy: codex-proxy asks the proxy for its models on every start.
+        self.env = {'HOME': str(self.tmp), 'CLIPROXY_CONSOLE_CONFIG': str(self.tmp / 'none.env'), 'PROXY_PORT': '9'}
 
     def fake_cli(self, directory, name):
         directory.mkdir(parents=True, exist_ok=True)
@@ -60,7 +64,7 @@ class RealCliLookup(unittest.TestCase):
         cli = self.fake_cli(local_bin, 'claude')
         cli.write_text('#!/bin/sh\necho "$ANTHROPIC_BASE_URL ${CLAUDE_CODE_ENABLE_GATEWAY_MODEL_DISCOVERY-unset}"\n')
         os.symlink(BIN / 'claude-proxy', local_bin / 'claude-proxy')
-        self.env.update(CLIPROXYAPI_CLIENT_KEY='test-key', PROXY_PORT='9')
+        self.env['CLIPROXYAPI_CLIENT_KEY'] = 'test-key'
         done = self.run_wrapper(local_bin / 'claude-proxy', [local_bin], '-p')
         self.assertEqual(done.returncode, 0, done.stderr)
         self.assertEqual(done.stdout.strip(), 'http://127.0.0.1:9 unset')
@@ -95,6 +99,42 @@ class RealCliLookup(unittest.TestCase):
         (self.tmp / 'none.env').write_text(f'CONSOLE_DIR="{console_dir}"\n')
         CodexCompaction(console_dir).change(True)
         self.assertIn('remote_compaction="v2"', self.codex_flags())
+
+    def serve_models(self, *slugs):
+        requests = []
+
+        class Models(BaseHTTPRequestHandler):
+            def do_GET(self):
+                requests.append((self.path, self.headers['Authorization']))
+                self.send_response(200)
+                self.end_headers()
+                self.wfile.write(json.dumps({'models': [{'slug': slug, 'context_window': 400000} for slug in slugs]}).encode())
+
+            def log_message(self, *args):
+                pass
+
+        server = HTTPServer(('127.0.0.1', 0), Models)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.env['PROXY_PORT'] = str(server.server_port)
+        return server, requests
+
+    def test_codex_lists_the_pool_without_claude_models(self):
+        self.fake_cli(self.tmp / '.local/bin', 'codex')
+        os.symlink(BIN / 'codex-proxy', self.tmp / '.local/bin/codex-proxy')
+        self.env['CLIPROXYAPI_CLIENT_KEY'] = 'test-key'
+        saved = self.tmp / '.cache/cliproxy-console/codex-models.json'
+        flag = f'-c model_catalog_json="{saved}"'
+        # No proxy and nothing saved yet: Codex still starts, on the proxy's full list.
+        self.assertNotIn('model_catalog_json', self.codex_flags())
+        server, requests = self.serve_models('gpt-6.3-astra', 'claude-opus-5-6', 'codex-auto-review')
+        self.assertIn(flag, self.codex_flags())
+        self.assertEqual(requests, [('/v1/models?client_version=--version', 'Bearer test-key')])
+        kept = [{'slug': slug, 'context_window': 400000} for slug in ('gpt-6.3-astra', 'codex-auto-review')]
+        self.assertEqual(json.loads(saved.read_text()), {'models': kept})
+        server.shutdown()
+        server.server_close()
+        # The proxy is down: the last saved list is used, so Claude models don't come back.
+        self.assertIn(flag, self.codex_flags())
 
     def test_reports_a_missing_cli(self):
         empty = self.tmp / 'empty'
