@@ -54,6 +54,17 @@ class RealCliLookup(unittest.TestCase):
             self.assertEqual(done.returncode, 0, done.stderr)
             self.assertEqual(done.stdout.strip(), f'real {name} update')
 
+    def test_claude_keeps_its_own_model_list(self):
+        # Gateway discovery makes Claude Code list every pooled GPT model under a claude-* alias.
+        local_bin = self.tmp / '.local/bin'
+        cli = self.fake_cli(local_bin, 'claude')
+        cli.write_text('#!/bin/sh\necho "$ANTHROPIC_BASE_URL ${CLAUDE_CODE_ENABLE_GATEWAY_MODEL_DISCOVERY-unset}"\n')
+        os.symlink(BIN / 'claude-proxy', local_bin / 'claude-proxy')
+        self.env.update(CLIPROXYAPI_CLIENT_KEY='test-key', PROXY_PORT='9')
+        done = self.run_wrapper(local_bin / 'claude-proxy', [local_bin], '-p')
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(done.stdout.strip(), 'http://127.0.0.1:9 unset')
+
     def codex_flags(self):
         done = self.run_wrapper(self.tmp / '.local/bin/codex-proxy', [self.tmp / '.local/bin'], 'app-server')
         self.assertEqual(done.returncode, 0, done.stderr)
